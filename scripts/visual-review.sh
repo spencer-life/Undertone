@@ -44,122 +44,13 @@ const deadline=Date.now()+15000;
 NODE
 fi
 
-PW="playwright@1.55.0"
-pnpm dlx "$PW" install chromium >/dev/null
-
-mix_url() {
-  node - "$BASE" "$1" "$2" "$3" <<'NODE'
-const [base,scene,motion,theme='violet']=process.argv.slice(2);
-const mix={
-  musicSource:'library',
-  track:'broken-glimmers',
-  music:70,
-  autoMix:false,
-  preset:'focus',
-  route:'speakers',
-  hz:40,
-  carrier:340,
-  beats:true,
-  beatVolume:14,
-  master:35,
-  pad:76,
-  melody:20,
-  rain:0,
-  ocean:0,
-  noise:8,
-  noiseType:'pink',
-  score:'horizon',
-  theme,
-  scene,
-  motion:Number(motion),
-  brightness:theme==='mono'?100:80,
-  eco:false,
-  breathing:false,
-  keepAwake:false,
-  blackout:false,
-  timer:0,
-  seed:604
-};
-console.log(base+'/#mix='+encodeURIComponent(JSON.stringify(mix)));
-NODE
-}
-
-capture() {
-  local scene="$1" motion="$2" wait_ms="$3" label="$4" theme="${5:-violet}"
-  local dir="$OUT/pages/$scene"
-  mkdir -p "$dir"
-  local url
-  url="$(mix_url "$scene" "$motion" "$theme")"
-  pnpm dlx "$PW" screenshot \
-    --browser=chromium \
-    --viewport-size="1440,1100" \
-    --wait-for-timeout="$wait_ms" \
-    "$url" "$dir/$label.png" >/dev/null
-}
-
-# Two timing samples at everyday pace and two at max pace for the scenes whose
-# motion is easiest to evaluate from still-frame displacement.
-for scene in tides dunes orbit horizon rain; do
-  capture "$scene" 40 600  "motion40-early"
-  capture "$scene" 40 5600 "motion40-late"
-  capture "$scene" 100 600  "motion100-early"
-  capture "$scene" 100 5600 "motion100-late"
-done
-
-# Graphite uses scene-specific prismatic lighting across the full scene set.
-for scene in tides dunes orbit horizon rain; do
-  capture "$scene" 60 600  "graphite-early" "mono"
-  capture "$scene" 60 5600 "graphite-late"  "mono"
-done
-
-GIT_SHA="${GITHUB_SHA:-unknown}" RUN_ID="${GITHUB_RUN_ID:-local}" BASE_URL="$BASE" node <<'NODE'
-const fs=require('fs');
-const scenes=[
-  ['tides','Living Contours'],
-  ['dunes','Silk Drift'],
-  ['orbit','Energy Orbit'],
-  ['horizon','Event Horizon'],
-  ['rain','Wet Glass'],
-];
-const captures=[];
-for(const [route,name] of scenes){
-  for(const motion of [40,100]){
-    for(const timing of ['early','late']){
-      captures.push({
-        route,
-        name,
-        theme:'violet',
-        motion,
-        timing,
-        viewport:{width:1440,height:1100},
-        screenshot:`pages/${route}/motion${motion}-${timing}.png`
-      });
-    }
-  }
-}
-for(const [route,name] of scenes){
-  for(const timing of ['early','late']){
-    captures.push({
-      route,
-      name:`${name} · Graphite`,
-      theme:'mono',
-      motion:60,
-      timing,
-      viewport:{width:1440,height:1100},
-      screenshot:`pages/${route}/graphite-${timing}.png`
-    });
-  }
-}
-fs.writeFileSync('.visual-review/manifest.json',JSON.stringify({
-  commit:process.env.GIT_SHA,
-  runId:process.env.RUN_ID,
-  baseUrl:process.env.BASE_URL,
-  purpose:'Undertone immersive layout and audio-reactive motion pre-merge review',
-  note:'Static timing samples validate motion displacement. Audio-reactive spectral mapping is covered by deterministic tests; screenshots do not autoplay audio.',
-  routes:scenes.map(([route,name])=>({route,name})),
-  captures
-},null,2));
-NODE
-
-screenshot_count="$(find "$OUT/pages" -name '*.png' | wc -l | tr -d ' ')"
-echo "Visual review captured $screenshot_count screenshots."
+# GitHub-hosted Ubuntu provides Chrome. A fresh local checkout can use the
+# headless Chromium paired with the project's locked Playwright version.
+if [[ -z "${VISUAL_BROWSER_PATH:-}" ]]; then
+  VISUAL_BROWSER_PATH="$(command -v google-chrome || true)"
+fi
+if [[ -z "$VISUAL_BROWSER_PATH" ]]; then
+  pnpm exec playwright-core install --only-shell chromium
+fi
+export VISUAL_BROWSER_PATH
+node scripts/capture-scenes.mjs "$BASE" "$OUT"

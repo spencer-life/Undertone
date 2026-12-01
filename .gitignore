@@ -7,3 +7,4 @@ dist/
 .env
 .env.*
 vendor/black-hole.js
+.visual-review/
