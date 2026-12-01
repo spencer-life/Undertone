@@ -15,10 +15,11 @@ test('short landscape picker clears the compact dock',()=>{const p=measure({heig
 test('active timer stays visible and in the timer button accessible name',()=>{
  const start=app.indexOf(' function updateTimer(){'),end=app.indexOf(' function setTimer(',start);
  const fn=app.slice(start,end);
- const elements={timerReadout:{textContent:''},timerButton:{attrs:{},setAttribute(k,v){this.attrs[k]=v}},sessionProgress:{style:{}}};
+ const elements={dockTimer:{},timerReadout:{textContent:''},timerButton:{attrs:{},setAttribute(k,v){this.attrs[k]=v}},sessionProgress:{style:{}}};
  const scope={state:{timer:25},sessionStart:1,currentSessionTimer:()=>90,timeFormat:()=> '01:30',clamp:(x,min,max)=>Math.max(min,Math.min(max,x)),$:id=>elements[id]};
  vm.runInNewContext(fn+';updateTimer();',scope);
  assert.equal(elements.timerReadout.textContent,'01:30');
+ assert.equal(elements.dockTimer.textContent,'01:30');
  assert.match(elements.timerButton.attrs['aria-label'],/25 minutes, 01:30 remaining/);
  assert.match(elements.timerButton.title,/Timer: 25 minutes/);
 });

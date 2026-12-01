@@ -757,3 +757,17 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
 @media(max-width:640px){
  body:not(.panel-open) .toast{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 }
+
+/* One persistent settings entry keeps the visual stage clear. */
+#transportDock.stage-dock{left:50%;right:auto;width:min(276px,calc(100% - 28px));transform:translateX(-50%);grid-template-columns:1fr 1fr;padding:7px 8px 10px;gap:6px;min-height:0;border-radius:20px}
+#transportDock .dock-action{grid-column:auto;grid-row:auto;flex-direction:row;height:46px;min-height:46px;gap:8px;font-size:14px}
+.settings-list{display:grid;gap:1px}
+.settings-list .setting-row{display:grid;grid-template-columns:20px auto minmax(0,1fr) 8px;align-items:center;gap:10px;width:100%;min-height:46px;background:transparent;color:var(--text);border:0;border-radius:8px;text-align:left;padding:8px 10px}
+.settings-list .setting-row:hover,.settings-list .setting-row:focus-visible{background:var(--surface)}
+.setting-row::after{content:"";grid-column:4;width:6px;height:6px;border-top:1px solid var(--muted);border-right:1px solid var(--muted);transform:rotate(45deg)}
+.setting-row .setting-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:12px;color:var(--secondary);font-variant-numeric:tabular-nums}
+.setting-row #timerReadout:empty::before{content:"Off"}
+.settings-back{min-height:44px;margin-bottom:6px}
+#settingsPicker{width:min(370px,calc(100% - 24px));padding:8px;scrollbar-gutter:auto}
+#dockTimer{font-size:11px;font-variant-numeric:tabular-nums;color:var(--secondary)}
+#dockTimer:empty{display:none}

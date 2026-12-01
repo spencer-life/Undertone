@@ -144,10 +144,11 @@ run_a11y "main"
 for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQuickButton" "color:#colorQuickButton" "timer:#timerButton" "route:#routeQuick"; do
   name="${spec%%:*}"
   selector="${spec#*:}"
+  agent-browser --session "$SESSION" click "#settingsButton"
   agent-browser --session "$SESSION" click "$selector"
   agent-browser --session "$SESSION" wait 300
   run_a11y "$name-picker"
-  agent-browser --session "$SESSION" click "$selector"
+  agent-browser --session "$SESSION" click "#settingsButton"
 done
 
 echo "==> Palette changes do not tint application chrome"
@@ -163,26 +164,30 @@ fi
 agent-browser --session "$SESSION" eval 'window.undertoneDebug.change({theme:"mono"}); true' >/dev/null
 
 echo "==> Quick-control behavior"
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#soundQuickButton"
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="focus"]'
 MODE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.preset' | tail -1 | tr -d '"\r')"
 if [[ "$MODE" != "focus" ]]; then echo "Sound picker did not change mode"; exit 1; fi
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="soft"]'
-agent-browser --session "$SESSION" click "#soundQuickButton"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#timerButton"
 agent-browser --session "$SESSION" click '[data-timer="15"]'
 TIMER_SETTING="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.timer' | tail -1 | tr -d '"\r')"
 if [[ "$TIMER_SETTING" != "15" ]]; then echo "Timer picker did not update timer"; exit 1; fi
-agent-browser --session "$SESSION" click "#timerButton"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#routeQuick"
 agent-browser --session "$SESSION" click '[data-route="speakers"]'
 ROUTE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.route' | tail -1 | tr -d '"\r')"
 if [[ "$ROUTE" != "speakers" ]]; then echo "Output picker did not switch route"; exit 1; fi
 agent-browser --session "$SESSION" click '[data-route="headphones"]'
-agent-browser --session "$SESSION" click "#routeQuick"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#dockControls"
 agent-browser --session "$SESSION" wait 500
 run_a11y "tune"
