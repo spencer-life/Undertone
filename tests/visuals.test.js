@@ -95,3 +95,56 @@ test('switching to stillness completes an in-flight scene transition immediately
   const paints=h.paints();h.visual.frame(1300);assert.equal(h.paints(),paints,'still scene must stop repainting after completion');
  }
 });
+
+function scheduledVisual(settings, Bridge){
+ const pending=new Map(),events={},media={matches:false,addEventListener(type,fn){events.motion=fn;}};
+ let id=0,reads=0,paints=0;
+ const scope={
+  window:{devicePixelRatio:1,matchMedia:()=>media,addEventListener(type,fn){events[type]=fn;}},
+  document:{hidden:false,addEventListener(type,fn){events[type]=fn;}},
+  requestAnimationFrame(fn){pending.set(++id,fn);return id;},
+  cancelAnimationFrame(id){pending.delete(id);},
+  UndertoneOrbitBridge:Bridge
+ };
+ const box={width:3840,height:2160};
+ const canvas={getContext:()=>({setTransform(){}}),getBoundingClientRect:()=>box};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../visuals.js'),'utf8')+'\nglobalThis.Visual=UndertoneVisuals;',scope);
+ const visual=new scope.Visual(canvas,()=>settings,()=>{reads++;return 0;});
+ visual.render=()=>paints++;
+ function refresh(ms){
+  const callbacks=[...pending.values()];pending.clear();
+  callbacks.forEach(fn=>fn(ms));
+ }
+ return {visual,media,events,scope,refresh,pending,canvas,box,reads:()=>reads,paints:()=>paints};
+}
+
+test('frame deadlines retain 30 and 20 fps across common display refresh rates',()=>{
+ for(const hz of [60,90,120,144]){
+  for(const eco of [false,true]){
+   const h=scheduledVisual({motion:60,eco,scene:'rain'});
+   for(let tick=0;tick<hz*5;tick++)h.refresh(tick*1000/hz);
+   assert.equal(h.paints(),(eco?20:30)*5,`${hz} Hz, eco ${eco}`);
+   assert.equal(h.reads(),h.paints(),'only analyze audio on admitted frames');
+   assert.equal(h.pending.size,1);
+  }
+ }
+});
+
+test('a still scene wakes once for renderer readiness or loss, layout, and visibility',()=>{
+ class Bridge{constructor(canvas,invalidate){this.notify=invalidate;} prepare(){}}
+ const settings={motion:0,scene:'orbit'},h=scheduledVisual(settings,Bridge);
+ h.refresh(0);assert.equal(h.pending.size,0);
+ assert.deepEqual([h.canvas.width,h.canvas.height],[1920,1080]);
+ h.visual.orbitGPU.notify();h.visual.orbitGPU.notify();assert.equal(h.pending.size,1);
+ h.refresh(100);assert.equal(h.paints(),2);assert.equal(h.pending.size,0);
+ h.box.width=1000;h.box.height=600;h.events.resize();h.refresh(200);assert.equal(h.paints(),3);
+ h.events.resize();assert.equal(h.pending.size,0,'unchanged layout must preserve an existing still');
+ settings.motion=60;h.visual.invalidate();h.refresh(300);assert.equal(h.pending.size,1);
+ settings.blackout=true;h.visual.invalidate();assert.equal(h.pending.size,0);
+ settings.blackout=false;h.visual.invalidate();h.refresh(10000);assert.equal(h.visual.time,0,'no catch-up after blackout');
+ h.scope.document.hidden=true;h.events.visibilitychange();assert.equal(h.pending.size,0);
+ h.visual.orbitGPU.notify();assert.equal(h.pending.size,0,'device loss while hidden is deferred');
+ h.scope.document.hidden=false;h.events.visibilitychange();h.refresh(11000);assert.equal(h.pending.size,1);
+ h.media.matches=true;h.events.motion();h.refresh(12000);assert.equal(h.pending.size,0);
+ h.media.matches=false;h.events.motion();h.refresh(13000);assert.equal(h.pending.size,1);
+});

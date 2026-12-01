@@ -87,7 +87,7 @@ class MockParam {
   setTargetAtTime(value){this.value=value;return this;}
 }
 class MockNode {
-  connect(){return this;}
+  connect(target){(this.outputs??=[]).push(target);return target;}
   disconnect(){return this;}
 }
 class MockContext {
@@ -97,7 +97,7 @@ class MockContext {
   createBiquadFilter(){const n=new MockNode();n.frequency=new MockParam();n.Q=new MockParam();return n;}
   createConvolver(){return new MockNode();}
   createAnalyser(){const n=new MockNode();n.fftSize=256;n.getFloatTimeDomainData=data=>data.fill(0);return n;}
-  createChannelMerger(){return new MockNode();}
+  createChannelMerger(){this.lastMerger=new MockNode();return this.lastMerger;}
   createStereoPanner(){const n=new MockNode();n.pan=new MockParam();return n;}
   createOscillator(){const n=new MockNode();n.frequency=new MockParam();n.detune=new MockParam();n.start=()=>{};n.stop=()=>{};n.type='sine';return n;}
   createScriptProcessor(){return new MockNode();}
@@ -113,6 +113,11 @@ test('pause, resume, timer, stop, and destroy preserve transport state',async()=
   const audio=new UndertoneAudio();
   try{
     await audio.init(settings);assert.equal(audio.textureMode,'fallback');assert.deepEqual(Object.keys(UT_SCORES),['velvet','horizon','nocturne']);assert(audio.voices.some(voice=>voice.kind==='bell'),'melody events were not rendered ahead while muted');
+    await audio.testChannel('right');
+    assert.deepEqual(audio.ctx.lastMerger.outputs,[audio.master],'ear test must follow master volume while transport is paused');
+    assert(audio.transport.outputs.includes(audio.master));
+    assert(audio.master.outputs.includes(audio.ctx.destination));
+    assert.equal(audio.ctx.state,'suspended');
     await audio.play(settings);assert.equal(audio.running,true);assert.equal(audio.ctx.state,'running');
     await audio.pause();assert.equal(audio.running,false);assert.equal(audio.ctx.state,'suspended');assert.equal(audio.transport.gain.value,0);
     await audio.play({...settings,melody:22});assert.equal(audio.running,true);assert.equal(audio.ctx.state,'running');assert(audio.liveSettings.melody===22);

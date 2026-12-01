@@ -15,30 +15,30 @@ struct VgpuFullscreenVertexOut {
   out.uv = uv[vi];
   return out;
 }
-${e}`}function ed(e){return Ut(e,"effect.wgsl").entryPoints.some(t=>t.stage==="vertex")}function yn(e,t){return rd(J(e,"frame")).frame(t)}var as,td=fe("frame-runner");function rd(e){return e.service(td,t=>{let r=er(t);return new bn(()=>{let n=()=>{},i=new gn(t.device,void 0,o=>t.reportError(o),o=>{t.trackDelivery(o)},()=>n());return n=t.own("scheduler",()=>i.cancel()),i},()=>r.tick(),n=>t.own("scheduler",()=>n.stop()))})}var gn=class{device;defaultTarget;errorSink;trackSettled;releaseLifecycle;done=Promise.resolve();#e;#t=[];#n=new Set;#r=new Set;#i=!1;#o=!1;#s=!1;static{as=t=>!(#i in t)||!t.#i&&!t.#o}constructor(t,r,n,i,o){this.device=t,this.defaultTarget=r,this.errorSink=n,this.trackSettled=i,this.releaseLifecycle=o,R(t,"Frame.constructor"),this.#e=t.gpu.createCommandEncoder({label:"vgpu.frame"})}pass(t,r){if(this.#o)throw Tr("Frame.pass");R(this.device,"Frame.pass");let n=ge(t),i=typeof r=="function"?r:y=>y.draw(r),o=n?t:t.target??this.defaultTarget;if(!o)throw Ye("Frame.pass");if(ir(o)&&this.#i)throw Pt("Frame.pass");let s=n?void 0:t.clear,a=s===!1;if(a&&o.sampleCount===4)throw Hn();let c=n?void 0:t.clearDepth;if(c!==void 0){if(typeof c!="number"||!(c>=0&&c<=1))throw Sr(c);if(a)throw Yn();if(!o.depth)throw Sr(c,"but the target has no depth attachment, so clearDepth would have no effect.","Create the target with depth: true (or a depth format), or drop clearDepth.")}let u=n?void 0:t.clearStencil;if(u!==void 0){if(typeof u!="number"||!Number.isInteger(u)||u<0||u>4294967295)throw Er(`received ${String(u)}; expected an integer in [0, 0xFFFFFFFF] (WebGPU GPUStencilValue).`);if(a)throw Xn();let y=o.depth?.format;if(!De(y))throw Er(`received ${String(u)}, but the target's depth format ${y?`"${y}"`:"(none)"} has no stencil aspect, so clearStencil would have no effect.`)}let d=n?void 0:t.depthReadOnly;if(d!==void 0&&typeof d!="boolean")throw le(`received ${ye(d)}; expected a boolean.`,"Pass depthReadOnly: true to open the pass with a read-only depth attachment, or omit it.");if(d){if(!o.depth)throw le("is set, but the target has no depth attachment, so there is nothing to make read-only.","Create the target with depth: true (or a depth format), or drop depthReadOnly.");if(o.sampleCount===4)throw Qn();if(c!==void 0)throw le("cannot be combined with clearDepth; a read-only depth aspect omits its load/store ops and is never cleared.","Remove clearDepth, or drop depthReadOnly.");if(u!==void 0)throw le("cannot be combined with clearStencil; a read-only stencil aspect omits its load/store ops and is never cleared.","Remove clearStencil, or drop depthReadOnly.")}let l=n?void 0:cd(t.viewport,this.device.gpu.limits,o.size),p=n?void 0:ud(t.scissor,o.size),m=[],x;try{let y=n||t.timer===void 0?void 0:this.#c(t.timer,o,m,sd),E=(n||t.visibility===void 0?void 0:this.#c(t.visibility,o,m,ad))?.occlusion,I=o.renderPassDescriptor({clear:s===void 0||s===!0||s===!1?o.clearColor??Be:s,preserve:a,clearDepth:c,clearStencil:u,depthReadOnly:d});y?.timestampWrites&&(I={...I,timestampWrites:y.timestampWrites}),E&&(I={...I,occlusionQuerySet:E.querySet}),x=this.#e.beginRenderPass(I),l&&x.setViewport(l.x,l.y,l.width,l.height,l.minDepth,l.maxDepth),p&&x.setScissorRect(p[0],p[1],p[2],p[3]),this.#s=!0;try{i(new xn(x,o,this.#t,d===!0,E,this,T=>{if(R(this.device,T),this.#o)throw Tr(T)}))}finally{this.#s=!1}}catch(y){this.#d(m),U(this.#t),this.#t.length=0,Nt(this.device);try{x?.end()}catch{}throw y}zt(this.device,x,this.#t)}submit(){if(this.#i||this.#o)return;R(this.device,"Frame.submit"),this.#i=!0,this.releaseLifecycle?.();for(let i of this.#l())i.finalizeFrame(this,this.#e);let t,r=this.#t[0]?.context;r&&Pe(this.device,r);try{t=this.#e.finish()}catch(i){this.#a(this.#u());let o=r?B(this.device):void 0;U(this.#t),o&&U([o]);let s=o?.context??r;if(!s)throw i;this.done=this.#p(this.#f(s.label,s.group,i));return}if(r){let i=B(this.device);i&&(this.#t[0]=this.#t[0]?Ne(i,this.#t[0]):i)}let n=this.#t[0]?.context;n&&Pe(this.device,n);try{this.device.gpu.queue.submit([t])}catch(i){this.#a(this.#u());let o=n?B(this.device):void 0;U(this.#t),o&&U([o]);let s=o?.context??n;if(!s)throw i;this.done=this.#p(this.#f(s.label,s.group,i));return}if(n){let i=B(this.device);i&&(this.#t[0]=this.#t[0]?Ne(i,this.#t[0]):i)}for(let i of this.#l())i.frameSubmitted(this);this.#a(this.#r),this.done=this.#p(Bt(this.device,this.#t,{errorSink:this.errorSink}))}cancel(){if(!this.#o){if(this.#i)throw li("Frame.cancel");if(this.#s)throw di("Frame.cancel");this.#o=!0,this.releaseLifecycle?.(),this.#a(this.#u()),this.#n.clear(),this.#r.clear(),U(this.#t),this.#t.length=0}}#a(t){for(let r of[...t])r.frameAbandoned(this)}#u(){return[...this.#n,...this.#r]}#d(t){for(let r of[...t])this.#n.delete(r),this.#r.add(r)}#l(){return[...this.#n].filter(t=>!this.#r.has(t))}#c(t,r,n,i){let o=Go(t);if(!o)throw i(t);let s;try{s=o[ln]({frame:this,device:this.device,target:r})}catch(a){throw this.#d(this.#n),a}return this.#n.add(s.owner),n.push(s.owner),s}async#f(t,r,n){await ot(this.device),R(this.device,"Frame.validation");let i=X(t,r,n);this.errorSink?await this.errorSink(i):console.error(i)}#p(t){return this.trackSettled?.(t),t}},xn=class{encoder;target;validations;depthReadOnly;occlusionSource;frame;assertFrameOpen;#e=!1;constructor(t,r,n,i=!1,o,s,a){this.encoder=t,this.target=r,this.validations=n,this.depthReadOnly=i,this.occlusionSource=o,this.frame=s,this.assertFrameOpen=a}draw(t,r={}){this.assertFrameOpen?.("FramePass.draw");let n=id(t);this.depthReadOnly&&nd(n,this.target),n.encode(this.encoder,this.target,r,i=>this.validations.push(i))}occlusion(t,r){if(this.assertFrameOpen?.("FramePass.occlusion"),!this.occlusionSource)throw ei();if(this.#e)throw ti();let n=this.occlusionSource.beginQuery(t,this.frame);this.encoder.beginOcclusionQuery(n),this.#e=!0;try{typeof r=="function"?r():this.draw(r)}finally{this.#e=!1,this.encoder.endOcclusionQuery()}}bundles(...t){if(this.assertFrameOpen?.("FramePass.bundles"),this.depthReadOnly)throw le("pass cannot replay bundles: bundle records bundles with writable depth/stencil, and WebGPU only executes read-only-recorded bundles in a read-only pass.","Encode the draws directly with pass.draw(...) inside the depthReadOnly pass.","FramePass.bundles");let r=t.map(n=>_o(n)??od());for(let n of r)n.assertReplayable(this.target);this.encoder.executeBundles(r.map(n=>n.gpu))}};function nd(e,t){if(e.writesDepth())throw le(`pass cannot encode draw '${e.label}': its depth state writes depth (the default is write: true). Give the draw depth: { write: false } (or depth: false to disable depth testing).`,"Use depth: { write: false } on the draw, or open the pass without depthReadOnly.","FramePass.draw");if(De(t.depth?.format)){let r=e.stencilWritingOps();if(r.length)throw le(`pass cannot encode draw '${e.label}': its stencil ops can write (${r.join(", ")}), and the pass's stencil aspect is read-only too.`,'Use "keep" for those ops or stencil writeMask: 0, or open the pass without depthReadOnly.',"FramePass.draw")}}function id(e){let t=Do(e);if(!t)throw new TypeError("Invalid Effect instance: pass.draw() expects a Draw or an Effect created by this library.");return t}function od(){throw new h({code:"VGPU-R3-BUNDLE-INVALID",message:"p.bundles() expected bundles created by bundle(gpu, { target }, cb).",where:"FramePass.bundles"})}function sd(e){return Zn(`FramePassOptions.timer received ${ye(e)}; expected a TimerSpan from timer.span(name).`,'Create const passTimer = timer(gpu) once, then pass passTimer.span("name") per pass.',"Frame.pass")}function ad(e){return Jn(`FramePassOptions.visibility received ${ye(e)}; expected a Visibility from visibility(gpu).`,"Create const vis = visibility(gpu) once, then pass { target, visibility: vis } per pass.","Frame.pass")}function cd(e,t,r){if(e===void 0)return;if(typeof e!="object"||e===null||Array.isArray(e))throw Z(`received ${ye(e)}; expected { x?, y?, width, height, minDepth?, maxDepth? }.`);let{x:n=0,y:i=0,width:o,height:s,minDepth:a=0,maxDepth:c=1}=e;for(let[p,m]of[["x",n],["y",i],["width",o],["height",s],["minDepth",a],["maxDepth",c]])if(typeof m!="number"||!Number.isFinite(m))throw Z(`${p} received ${ye(m)}; expected a finite number.`);let u=t.maxTextureDimension2D,d=u*2,l=`target is ${r[0]}x${r[1]}px, device maxTextureDimension2D is ${u}`;if(!(o>=0&&o<=u))throw Z(`width ${o} is outside [0, ${u}] (${l}).`);if(!(s>=0&&s<=u))throw Z(`height ${s} is outside [0, ${u}] (${l}).`);if(!(n>=-d&&n+o<=d-1))throw Z(`x ${n} with width ${o} is outside [${-d}, ${d-1}] (${l}).`);if(!(i>=-d&&i+s<=d-1))throw Z(`y ${i} with height ${s} is outside [${-d}, ${d-1}] (${l}).`);if(!(a>=0&&a<=1))throw Z(`minDepth ${a} is outside [0, 1].`);if(!(c>=0&&c<=1))throw Z(`maxDepth ${c} is outside [0, 1].`);if(!(a<=c))throw Z(`minDepth ${a} exceeds maxDepth ${c}.`);return{x:n,y:i,width:o,height:s,minDepth:a,maxDepth:c}}function ud(e,t){if(e===void 0)return;if(!Array.isArray(e)||e.length!==4)throw Tt(`received ${ye(e)}; expected [x, y, width, height].`);let[r,n,i,o]=e;for(let[c,u]of[["x",r],["y",n],["width",i],["height",o]])if(typeof u!="number"||!Number.isInteger(u)||u<0)throw Tt(`${c} received ${ye(u)}; expected a non-negative integer.`);let[s,a]=t;if(r+i>s||n+o>a)throw Tt(`[${r}, ${n}, ${i}, ${o}] exceeds the target's current size ${s}x${a}px (x + width <= ${s}, y + height <= ${a}).`);return[r,n,i,o]}function ye(e){return typeof e=="string"?`'${e}'`:Array.isArray(e)?`[${e.map(t=>ye(t)).join(", ")}]`:typeof e=="object"&&e!==null?"an object":String(e)}function dd(e){let t=e?.code;return t==="VGPU-DEVICE-DISPOSED"||t==="VGPU-DEVICE-LOST"}var bn=class{createFrame;advance;trackLoop;#e=!1;constructor(t,r,n){this.createFrame=t,this.advance=r,this.trackLoop=n}frame(t){if(this.#e||ko())throw Ct();this.#e=!0,To();try{this.advance();let r=this.createFrame();if(t){try{t(r)}catch(n){if(as(r))try{r.cancel()}catch{}throw n}try{r.submit()}catch(n){if(!dd(n))throw n}}return r}finally{$o(),this.#e=!1}}loop(t,r={}){let n=!1,i=globalThis.requestAnimationFrame??(m=>setTimeout(()=>m(performance.now()),16)),o=globalThis.cancelAnimationFrame??(m=>clearTimeout(m)),s=r.fps&&r.fps>0?1e3/r.fps:0,a,c=0,u,d=()=>{n=!0,o(c),u?.(),u=void 0},l=m=>{if(!n){if(fd(m,a,s)){a=m;try{this.frame(t)}catch(x){throw d(),x}}n||(c=i(l))}};c=i(l);let p={stop:d};return u=this.trackLoop?.(p),p}},ld=1;function fd(e,t,r){return t===void 0||r<=0?!0:e-t>=r-ld}function wn(e){let t=[];for(let r of e)try{r.destroy()}catch(n){t.push(n)}if(t.length)throw t[0]}function dt(e,t){return new vn(J(e,"target").device,t)}var vn=class{device;resourceIdentity=oe("render-target");#e=new q;#t=new Set;#n;#r;#i;#o=!1;#s=!1;options;constructor(t,r){this.device=t,rn(r,t),this.options=Object.freeze({...r,size:Object.freeze([...r.size]),...r.colors?{colors:Object.freeze(r.colors.map(n=>Object.freeze({...n})))}:{}}),this.#i=r.clearColor===void 0?Be:ze(r.clearColor,"target.clearColor"),this.#n=this.options.size,this.#r=this.#d(this.#n)}get gpu(){return this.color.gpu}get size(){return this.#n}get texelSize(){return[1/this.#n[0],1/this.#n[1]]}get color(){return this.#r.colors[0]}get colors(){return this.#r.colors}get depth(){return this.#r.depth}get format(){return ct(this.options)[0]?.format??"rgba8unorm"}get clearColor(){return at(this.#i)}set clearColor(t){this.#i=ze(t,"target.clearColor")}get sampleCount(){return tn(this.options)}resize(t){if(this.#a("Target.resize"),this.#s)throw new h({code:"VGPU-TARGET-RESIZE-REENTRANT",message:"Cannot resize a target from its replacement callbacks.",where:"Target.resize"});if(rn({...this.options,size:t},this.device),!Xt(this.#n,t)){this.#s=!0;try{let r=Object.freeze([...t]),n=this.#d(r),i=this.#r;this.#n=r,this.#r=n;try{this.#u()}finally{wn(i.all)}}finally{this.#s=!1}}}onDestroy(t){return this.#e.onDestroy(this,t)}onTexturesRecreated(t){return this.#a("Target.onTexturesRecreated"),this.#t.add(t),()=>{this.#t.delete(t)}}destroy(){if(!this.#o){this.#o=!0;try{this.#e.emit(this)}finally{this.#t.clear(),wn(this.#r.all)}}}renderPassDescriptor(t={}){this.#a("Target.renderPassDescriptor");let{clear:r=[0,0,0,1],preserve:n,clearDepth:i,clearStencil:o,depthReadOnly:s}=t;return{colorAttachments:this.colors.map((a,c)=>fo(a,this.#r.msaaColors?.[c],r,n)),depthStencilAttachment:this.depth?po(this.depth,n,i,o,s):void 0}}#a(t){if(this.#o)throw new h({code:"VGPU-TARGET-DESTROYED",message:`Target '${this.options.label??"target"}' is destroyed.`,where:t,fix:"Create a new target; destroyed targets cannot be resized or rendered."});R(this.device,t)}#u(){let t=[];for(let r of[...this.#t])try{r()}catch(n){t.push(n)}if(t.length)throw t[0]}#d(t){let r=[],n=i=>{let o=this.device.createTexture(i);return r.push(o),o};try{let i=this.#l(t,n),o=this.sampleCount===4?this.#c(t,n):void 0,s=this.#f(t,n);return{colors:Object.freeze(i),msaaColors:o&&Object.freeze(o),depth:s,all:r}}catch(i){try{wn(r)}catch{}throw i}}#l(t,r){return ct(this.options).map((n,i)=>r({kind:"2d",size:t,format:n.format,usage:["render_attachment","texture_binding","copy_src"],sampleCount:1,label:this.options.label?`${this.options.label}.color${i}.resolve`:void 0}))}#c(t,r){return ct(this.options).map((n,i)=>r({kind:"2d",size:t,format:n.format,usage:["render_attachment"],sampleCount:4,label:this.options.label?`${this.options.label}.color${i}`:void 0}))}#f(t,r){let n=en(this.options);return n?r({kind:"2d",size:t,format:n,usage:["render_attachment","texture_binding"],sampleCount:this.sampleCount,label:this.options.label?`${this.options.label}.depth`:void 0}):void 0}};function cs(e){return Pr("browser",e)}var us=Object.freeze({noir:{background:[.006,.006,.007],low:[.035,.045,.07],primary:[.55,.68,.86],secondary:[.72,.78,1.05],highlight:[1.35,1.42,1.55]},slate:{background:[.006,.006,.007],low:[.025,.08,.165],primary:[.18,.48,1.05],secondary:[.37,.73,1.3],highlight:[.82,1.13,1.52]},frost:{background:[.006,.006,.007],low:[.02,.12,.135],primary:[.16,.8,.84],secondary:[.5,1.08,1.03],highlight:[1.05,1.5,1.42]},rose:{background:[.006,.006,.007],low:[.155,.025,.1],primary:[1.15,.16,.62],secondary:[.72,.2,1.15],highlight:[1.52,.66,1.12]},ocean:{background:[.006,.006,.007],low:[.008,.08,.175],primary:[0,.83,1.55],secondary:[.54,.18,1.58],highlight:[.4,1.7,1.72]},moss:{background:[.006,.006,.007],low:[.02,.135,.075],primary:[.05,.8,.42],secondary:[.3,1.18,.66],highlight:[.93,1.52,1.05]},ember:{background:[.006,.006,.007],low:[.19,.045,.018],primary:[1.28,.21,.08],secondary:[1.4,.6,.1],highlight:[1.65,1.02,.42]},violet:{background:[.006,.006,.007],low:[.07,.025,.185],primary:[.12,.38,1.4],secondary:[.88,.16,1.3],highlight:[1.5,.48,1.15]},mono:{background:[.006,.006,.007],low:[.025,.16,.1],primary:[.1,.72,1.38],secondary:[.92,.2,1.12],highlight:[1.58,.72,.34]}});function Sn(e){return us[e]||us.ocean}function ds(e,t,r=1,n=!1){let i=Math.max(1,Number(e)||1),o=Math.max(1,Number(t)||1),s=Math.max(.5,Math.min(Number(r)||1,1.5)),a=Math.min(s,Math.sqrt((n?460800:921600)/(i*o)),2048/Math.max(i,o));return[Math.max(1,Math.round(i*a)),Math.max(1,Math.round(o*a)),a]}var ls=`// vgsl-module: /home/mlpc/dev/keta/2026-10-22/task/undertone-review/gpu/orbit.wgsl
+${e}`}function ed(e){return Ut(e,"effect.wgsl").entryPoints.some(t=>t.stage==="vertex")}function yn(e,t){return rd(J(e,"frame")).frame(t)}var as,td=fe("frame-runner");function rd(e){return e.service(td,t=>{let r=er(t);return new bn(()=>{let n=()=>{},i=new gn(t.device,void 0,o=>t.reportError(o),o=>{t.trackDelivery(o)},()=>n());return n=t.own("scheduler",()=>i.cancel()),i},()=>r.tick(),n=>t.own("scheduler",()=>n.stop()))})}var gn=class{device;defaultTarget;errorSink;trackSettled;releaseLifecycle;done=Promise.resolve();#e;#t=[];#n=new Set;#r=new Set;#i=!1;#o=!1;#s=!1;static{as=t=>!(#i in t)||!t.#i&&!t.#o}constructor(t,r,n,i,o){this.device=t,this.defaultTarget=r,this.errorSink=n,this.trackSettled=i,this.releaseLifecycle=o,R(t,"Frame.constructor"),this.#e=t.gpu.createCommandEncoder({label:"vgpu.frame"})}pass(t,r){if(this.#o)throw Tr("Frame.pass");R(this.device,"Frame.pass");let n=ge(t),i=typeof r=="function"?r:y=>y.draw(r),o=n?t:t.target??this.defaultTarget;if(!o)throw Ye("Frame.pass");if(ir(o)&&this.#i)throw Pt("Frame.pass");let s=n?void 0:t.clear,a=s===!1;if(a&&o.sampleCount===4)throw Hn();let c=n?void 0:t.clearDepth;if(c!==void 0){if(typeof c!="number"||!(c>=0&&c<=1))throw Sr(c);if(a)throw Yn();if(!o.depth)throw Sr(c,"but the target has no depth attachment, so clearDepth would have no effect.","Create the target with depth: true (or a depth format), or drop clearDepth.")}let u=n?void 0:t.clearStencil;if(u!==void 0){if(typeof u!="number"||!Number.isInteger(u)||u<0||u>4294967295)throw Er(`received ${String(u)}; expected an integer in [0, 0xFFFFFFFF] (WebGPU GPUStencilValue).`);if(a)throw Xn();let y=o.depth?.format;if(!De(y))throw Er(`received ${String(u)}, but the target's depth format ${y?`"${y}"`:"(none)"} has no stencil aspect, so clearStencil would have no effect.`)}let d=n?void 0:t.depthReadOnly;if(d!==void 0&&typeof d!="boolean")throw le(`received ${ye(d)}; expected a boolean.`,"Pass depthReadOnly: true to open the pass with a read-only depth attachment, or omit it.");if(d){if(!o.depth)throw le("is set, but the target has no depth attachment, so there is nothing to make read-only.","Create the target with depth: true (or a depth format), or drop depthReadOnly.");if(o.sampleCount===4)throw Qn();if(c!==void 0)throw le("cannot be combined with clearDepth; a read-only depth aspect omits its load/store ops and is never cleared.","Remove clearDepth, or drop depthReadOnly.");if(u!==void 0)throw le("cannot be combined with clearStencil; a read-only stencil aspect omits its load/store ops and is never cleared.","Remove clearStencil, or drop depthReadOnly.")}let l=n?void 0:cd(t.viewport,this.device.gpu.limits,o.size),p=n?void 0:ud(t.scissor,o.size),m=[],x;try{let y=n||t.timer===void 0?void 0:this.#c(t.timer,o,m,sd),E=(n||t.visibility===void 0?void 0:this.#c(t.visibility,o,m,ad))?.occlusion,I=o.renderPassDescriptor({clear:s===void 0||s===!0||s===!1?o.clearColor??Be:s,preserve:a,clearDepth:c,clearStencil:u,depthReadOnly:d});y?.timestampWrites&&(I={...I,timestampWrites:y.timestampWrites}),E&&(I={...I,occlusionQuerySet:E.querySet}),x=this.#e.beginRenderPass(I),l&&x.setViewport(l.x,l.y,l.width,l.height,l.minDepth,l.maxDepth),p&&x.setScissorRect(p[0],p[1],p[2],p[3]),this.#s=!0;try{i(new xn(x,o,this.#t,d===!0,E,this,T=>{if(R(this.device,T),this.#o)throw Tr(T)}))}finally{this.#s=!1}}catch(y){this.#d(m),U(this.#t),this.#t.length=0,Nt(this.device);try{x?.end()}catch{}throw y}zt(this.device,x,this.#t)}submit(){if(this.#i||this.#o)return;R(this.device,"Frame.submit"),this.#i=!0,this.releaseLifecycle?.();for(let i of this.#l())i.finalizeFrame(this,this.#e);let t,r=this.#t[0]?.context;r&&Pe(this.device,r);try{t=this.#e.finish()}catch(i){this.#a(this.#u());let o=r?B(this.device):void 0;U(this.#t),o&&U([o]);let s=o?.context??r;if(!s)throw i;this.done=this.#p(this.#f(s.label,s.group,i));return}if(r){let i=B(this.device);i&&(this.#t[0]=this.#t[0]?Ne(i,this.#t[0]):i)}let n=this.#t[0]?.context;n&&Pe(this.device,n);try{this.device.gpu.queue.submit([t])}catch(i){this.#a(this.#u());let o=n?B(this.device):void 0;U(this.#t),o&&U([o]);let s=o?.context??n;if(!s)throw i;this.done=this.#p(this.#f(s.label,s.group,i));return}if(n){let i=B(this.device);i&&(this.#t[0]=this.#t[0]?Ne(i,this.#t[0]):i)}for(let i of this.#l())i.frameSubmitted(this);this.#a(this.#r),this.done=this.#p(Bt(this.device,this.#t,{errorSink:this.errorSink}))}cancel(){if(!this.#o){if(this.#i)throw li("Frame.cancel");if(this.#s)throw di("Frame.cancel");this.#o=!0,this.releaseLifecycle?.(),this.#a(this.#u()),this.#n.clear(),this.#r.clear(),U(this.#t),this.#t.length=0}}#a(t){for(let r of[...t])r.frameAbandoned(this)}#u(){return[...this.#n,...this.#r]}#d(t){for(let r of[...t])this.#n.delete(r),this.#r.add(r)}#l(){return[...this.#n].filter(t=>!this.#r.has(t))}#c(t,r,n,i){let o=Go(t);if(!o)throw i(t);let s;try{s=o[ln]({frame:this,device:this.device,target:r})}catch(a){throw this.#d(this.#n),a}return this.#n.add(s.owner),n.push(s.owner),s}async#f(t,r,n){await ot(this.device),R(this.device,"Frame.validation");let i=X(t,r,n);this.errorSink?await this.errorSink(i):console.error(i)}#p(t){return this.trackSettled?.(t),t}},xn=class{encoder;target;validations;depthReadOnly;occlusionSource;frame;assertFrameOpen;#e=!1;constructor(t,r,n,i=!1,o,s,a){this.encoder=t,this.target=r,this.validations=n,this.depthReadOnly=i,this.occlusionSource=o,this.frame=s,this.assertFrameOpen=a}draw(t,r={}){this.assertFrameOpen?.("FramePass.draw");let n=id(t);this.depthReadOnly&&nd(n,this.target),n.encode(this.encoder,this.target,r,i=>this.validations.push(i))}occlusion(t,r){if(this.assertFrameOpen?.("FramePass.occlusion"),!this.occlusionSource)throw ei();if(this.#e)throw ti();let n=this.occlusionSource.beginQuery(t,this.frame);this.encoder.beginOcclusionQuery(n),this.#e=!0;try{typeof r=="function"?r():this.draw(r)}finally{this.#e=!1,this.encoder.endOcclusionQuery()}}bundles(...t){if(this.assertFrameOpen?.("FramePass.bundles"),this.depthReadOnly)throw le("pass cannot replay bundles: bundle records bundles with writable depth/stencil, and WebGPU only executes read-only-recorded bundles in a read-only pass.","Encode the draws directly with pass.draw(...) inside the depthReadOnly pass.","FramePass.bundles");let r=t.map(n=>_o(n)??od());for(let n of r)n.assertReplayable(this.target);this.encoder.executeBundles(r.map(n=>n.gpu))}};function nd(e,t){if(e.writesDepth())throw le(`pass cannot encode draw '${e.label}': its depth state writes depth (the default is write: true). Give the draw depth: { write: false } (or depth: false to disable depth testing).`,"Use depth: { write: false } on the draw, or open the pass without depthReadOnly.","FramePass.draw");if(De(t.depth?.format)){let r=e.stencilWritingOps();if(r.length)throw le(`pass cannot encode draw '${e.label}': its stencil ops can write (${r.join(", ")}), and the pass's stencil aspect is read-only too.`,'Use "keep" for those ops or stencil writeMask: 0, or open the pass without depthReadOnly.',"FramePass.draw")}}function id(e){let t=Do(e);if(!t)throw new TypeError("Invalid Effect instance: pass.draw() expects a Draw or an Effect created by this library.");return t}function od(){throw new h({code:"VGPU-R3-BUNDLE-INVALID",message:"p.bundles() expected bundles created by bundle(gpu, { target }, cb).",where:"FramePass.bundles"})}function sd(e){return Zn(`FramePassOptions.timer received ${ye(e)}; expected a TimerSpan from timer.span(name).`,'Create const passTimer = timer(gpu) once, then pass passTimer.span("name") per pass.',"Frame.pass")}function ad(e){return Jn(`FramePassOptions.visibility received ${ye(e)}; expected a Visibility from visibility(gpu).`,"Create const vis = visibility(gpu) once, then pass { target, visibility: vis } per pass.","Frame.pass")}function cd(e,t,r){if(e===void 0)return;if(typeof e!="object"||e===null||Array.isArray(e))throw Z(`received ${ye(e)}; expected { x?, y?, width, height, minDepth?, maxDepth? }.`);let{x:n=0,y:i=0,width:o,height:s,minDepth:a=0,maxDepth:c=1}=e;for(let[p,m]of[["x",n],["y",i],["width",o],["height",s],["minDepth",a],["maxDepth",c]])if(typeof m!="number"||!Number.isFinite(m))throw Z(`${p} received ${ye(m)}; expected a finite number.`);let u=t.maxTextureDimension2D,d=u*2,l=`target is ${r[0]}x${r[1]}px, device maxTextureDimension2D is ${u}`;if(!(o>=0&&o<=u))throw Z(`width ${o} is outside [0, ${u}] (${l}).`);if(!(s>=0&&s<=u))throw Z(`height ${s} is outside [0, ${u}] (${l}).`);if(!(n>=-d&&n+o<=d-1))throw Z(`x ${n} with width ${o} is outside [${-d}, ${d-1}] (${l}).`);if(!(i>=-d&&i+s<=d-1))throw Z(`y ${i} with height ${s} is outside [${-d}, ${d-1}] (${l}).`);if(!(a>=0&&a<=1))throw Z(`minDepth ${a} is outside [0, 1].`);if(!(c>=0&&c<=1))throw Z(`maxDepth ${c} is outside [0, 1].`);if(!(a<=c))throw Z(`minDepth ${a} exceeds maxDepth ${c}.`);return{x:n,y:i,width:o,height:s,minDepth:a,maxDepth:c}}function ud(e,t){if(e===void 0)return;if(!Array.isArray(e)||e.length!==4)throw Tt(`received ${ye(e)}; expected [x, y, width, height].`);let[r,n,i,o]=e;for(let[c,u]of[["x",r],["y",n],["width",i],["height",o]])if(typeof u!="number"||!Number.isInteger(u)||u<0)throw Tt(`${c} received ${ye(u)}; expected a non-negative integer.`);let[s,a]=t;if(r+i>s||n+o>a)throw Tt(`[${r}, ${n}, ${i}, ${o}] exceeds the target's current size ${s}x${a}px (x + width <= ${s}, y + height <= ${a}).`);return[r,n,i,o]}function ye(e){return typeof e=="string"?`'${e}'`:Array.isArray(e)?`[${e.map(t=>ye(t)).join(", ")}]`:typeof e=="object"&&e!==null?"an object":String(e)}function dd(e){let t=e?.code;return t==="VGPU-DEVICE-DISPOSED"||t==="VGPU-DEVICE-LOST"}var bn=class{createFrame;advance;trackLoop;#e=!1;constructor(t,r,n){this.createFrame=t,this.advance=r,this.trackLoop=n}frame(t){if(this.#e||ko())throw Ct();this.#e=!0,To();try{this.advance();let r=this.createFrame();if(t){try{t(r)}catch(n){if(as(r))try{r.cancel()}catch{}throw n}try{r.submit()}catch(n){if(!dd(n))throw n}}return r}finally{$o(),this.#e=!1}}loop(t,r={}){let n=!1,i=globalThis.requestAnimationFrame??(m=>setTimeout(()=>m(performance.now()),16)),o=globalThis.cancelAnimationFrame??(m=>clearTimeout(m)),s=r.fps&&r.fps>0?1e3/r.fps:0,a,c=0,u,d=()=>{n=!0,o(c),u?.(),u=void 0},l=m=>{if(!n){if(fd(m,a,s)){a=m;try{this.frame(t)}catch(x){throw d(),x}}n||(c=i(l))}};c=i(l);let p={stop:d};return u=this.trackLoop?.(p),p}},ld=1;function fd(e,t,r){return t===void 0||r<=0?!0:e-t>=r-ld}function wn(e){let t=[];for(let r of e)try{r.destroy()}catch(n){t.push(n)}if(t.length)throw t[0]}function dt(e,t){return new vn(J(e,"target").device,t)}var vn=class{device;resourceIdentity=oe("render-target");#e=new q;#t=new Set;#n;#r;#i;#o=!1;#s=!1;options;constructor(t,r){this.device=t,rn(r,t),this.options=Object.freeze({...r,size:Object.freeze([...r.size]),...r.colors?{colors:Object.freeze(r.colors.map(n=>Object.freeze({...n})))}:{}}),this.#i=r.clearColor===void 0?Be:ze(r.clearColor,"target.clearColor"),this.#n=this.options.size,this.#r=this.#d(this.#n)}get gpu(){return this.color.gpu}get size(){return this.#n}get texelSize(){return[1/this.#n[0],1/this.#n[1]]}get color(){return this.#r.colors[0]}get colors(){return this.#r.colors}get depth(){return this.#r.depth}get format(){return ct(this.options)[0]?.format??"rgba8unorm"}get clearColor(){return at(this.#i)}set clearColor(t){this.#i=ze(t,"target.clearColor")}get sampleCount(){return tn(this.options)}resize(t){if(this.#a("Target.resize"),this.#s)throw new h({code:"VGPU-TARGET-RESIZE-REENTRANT",message:"Cannot resize a target from its replacement callbacks.",where:"Target.resize"});if(rn({...this.options,size:t},this.device),!Xt(this.#n,t)){this.#s=!0;try{let r=Object.freeze([...t]),n=this.#d(r),i=this.#r;this.#n=r,this.#r=n;try{this.#u()}finally{wn(i.all)}}finally{this.#s=!1}}}onDestroy(t){return this.#e.onDestroy(this,t)}onTexturesRecreated(t){return this.#a("Target.onTexturesRecreated"),this.#t.add(t),()=>{this.#t.delete(t)}}destroy(){if(!this.#o){this.#o=!0;try{this.#e.emit(this)}finally{this.#t.clear(),wn(this.#r.all)}}}renderPassDescriptor(t={}){this.#a("Target.renderPassDescriptor");let{clear:r=[0,0,0,1],preserve:n,clearDepth:i,clearStencil:o,depthReadOnly:s}=t;return{colorAttachments:this.colors.map((a,c)=>fo(a,this.#r.msaaColors?.[c],r,n)),depthStencilAttachment:this.depth?po(this.depth,n,i,o,s):void 0}}#a(t){if(this.#o)throw new h({code:"VGPU-TARGET-DESTROYED",message:`Target '${this.options.label??"target"}' is destroyed.`,where:t,fix:"Create a new target; destroyed targets cannot be resized or rendered."});R(this.device,t)}#u(){let t=[];for(let r of[...this.#t])try{r()}catch(n){t.push(n)}if(t.length)throw t[0]}#d(t){let r=[],n=i=>{let o=this.device.createTexture(i);return r.push(o),o};try{let i=this.#l(t,n),o=this.sampleCount===4?this.#c(t,n):void 0,s=this.#f(t,n);return{colors:Object.freeze(i),msaaColors:o&&Object.freeze(o),depth:s,all:r}}catch(i){try{wn(r)}catch{}throw i}}#l(t,r){return ct(this.options).map((n,i)=>r({kind:"2d",size:t,format:n.format,usage:["render_attachment","texture_binding","copy_src"],sampleCount:1,label:this.options.label?`${this.options.label}.color${i}.resolve`:void 0}))}#c(t,r){return ct(this.options).map((n,i)=>r({kind:"2d",size:t,format:n.format,usage:["render_attachment"],sampleCount:4,label:this.options.label?`${this.options.label}.color${i}`:void 0}))}#f(t,r){let n=en(this.options);return n?r({kind:"2d",size:t,format:n,usage:["render_attachment","texture_binding"],sampleCount:this.sampleCount,label:this.options.label?`${this.options.label}.depth`:void 0}):void 0}};function cs(e){return Pr("browser",e)}var us=Object.freeze({noir:{background:[.006,.006,.007],low:[.035,.045,.07],primary:[.55,.68,.86],secondary:[.72,.78,1.05],highlight:[1.35,1.42,1.55]},slate:{background:[.006,.006,.007],low:[.025,.08,.165],primary:[.18,.48,1.05],secondary:[.37,.73,1.3],highlight:[.82,1.13,1.52]},frost:{background:[.006,.006,.007],low:[.02,.12,.135],primary:[.16,.8,.84],secondary:[.5,1.08,1.03],highlight:[1.05,1.5,1.42]},rose:{background:[.006,.006,.007],low:[.155,.025,.1],primary:[1.15,.16,.62],secondary:[.72,.2,1.15],highlight:[1.52,.66,1.12]},ocean:{background:[.006,.006,.007],low:[.008,.08,.175],primary:[0,.83,1.55],secondary:[.54,.18,1.58],highlight:[.4,1.7,1.72]},moss:{background:[.006,.006,.007],low:[.02,.135,.075],primary:[.05,.8,.42],secondary:[.3,1.18,.66],highlight:[.93,1.52,1.05]},ember:{background:[.006,.006,.007],low:[.19,.045,.018],primary:[1.28,.21,.08],secondary:[1.4,.6,.1],highlight:[1.65,1.02,.42]},violet:{background:[.006,.006,.007],low:[.07,.025,.185],primary:[.12,.38,1.4],secondary:[.88,.16,1.3],highlight:[1.5,.48,1.15]},mono:{background:[.006,.006,.007],low:[.025,.16,.1],primary:[.1,.72,1.38],secondary:[.92,.2,1.12],highlight:[1.58,.72,.34]}});function Sn(e){return us[e]||us.ocean}function ds(e,t,r=1,n=!1){let i=Math.max(1,Number(e)||1),o=Math.max(1,Number(t)||1),s=Math.max(.5,Math.min(Number(r)||1,1.5)),a=Math.min(s,Math.sqrt((n?460800:921600)/(i*o)),2048/Math.max(i,o));return[Math.max(1,Math.round(i*a)),Math.max(1,Math.round(o*a)),a]}var ls=`// vgsl-module: modules/0000.wgsl
 // Three interwoven orbital ribbons. Finite twisted bands leave real negative
 // space. Bracketed surface intersections keep the geometry in focus; normals,
 // front-to-back transmission and selective HDR light give crossings real depth.
-struct _vgsl_d0f4d5f5__OrbitParams {
+struct _vgsl_b5b4dfb8__OrbitParams {
  viewport: vec4f, dynamics: vec4f,
  background: vec4f, low: vec4f, primary: vec4f, secondary: vec4f,
  highlight: vec4f, style: vec4f,
 }
-@group(0) @binding(0) var<uniform> params: _vgsl_d0f4d5f5__OrbitParams;
-const _vgsl_d0f4d5f5__ORBIT_RADIUS: f32 = 0.46;
-fn _vgsl_d0f4d5f5__rotate(p: vec2f, angle: f32) -> vec2f {
+@group(0) @binding(0) var<uniform> params: _vgsl_b5b4dfb8__OrbitParams;
+const _vgsl_b5b4dfb8__ORBIT_RADIUS: f32 = 0.46;
+fn _vgsl_b5b4dfb8__rotate(p: vec2f, angle: f32) -> vec2f {
  let c=cos(angle); let s=sin(angle);
  return vec2f(c*p.x-s*p.y,s*p.x+c*p.y);
 }
-fn _vgsl_d0f4d5f5__fieldHash(cell: vec2f) -> vec3f {
+fn _vgsl_b5b4dfb8__fieldHash(cell: vec2f) -> vec3f {
  var p=fract(vec3f(cell.xyx)*vec3f(0.1031,0.1030,0.0973));
  p+=dot(p,p.yxz+33.33);
  return fract((p.xxy+p.yzz)*p.zyx);
 }
-fn _vgsl_d0f4d5f5__surroundings(world: vec2f, time: f32, seed: f32) -> vec3f {
+fn _vgsl_b5b4dfb8__surroundings(world: vec2f, time: f32, seed: f32) -> vec3f {
  let grid=world*118.0;
  let cell=floor(grid);
- let random=_vgsl_d0f4d5f5__fieldHash(cell+vec2f(seed*0.017,seed*0.031));
+ let random=_vgsl_b5b4dfb8__fieldHash(cell+vec2f(seed*0.017,seed*0.031));
  let pixelsPerCell=min(params.viewport.x,params.viewport.y)/118.0;
  let kernel=min(1.05,pixelsPerCell*0.42);
  let margin=kernel/pixelsPerCell+0.02;
@@ -49,7 +49,7 @@ fn _vgsl_d0f4d5f5__surroundings(world: vec2f, time: f32, seed: f32) -> vec3f {
  let centerClear=smoothstep(0.10,0.25,length(world));
  var sky=mix(params.primary.rgb,vec3f(0.72,0.82,0.96),0.78)
   *star*(0.06+0.24*pow(random.z,35.0))*centerClear;
- let field=_vgsl_d0f4d5f5__rotate(world,-0.18+0.025*sin(time*0.025));
+ let field=_vgsl_b5b4dfb8__rotate(world,-0.18+0.025*sin(time*0.025));
  let polar=vec2f(field.x/0.79,field.y/0.245);
  let angle=atan2(polar.y,polar.x);
  let radial=length(polar);
@@ -64,20 +64,20 @@ fn _vgsl_d0f4d5f5__surroundings(world: vec2f, time: f32, seed: f32) -> vec3f {
  let atmosphere=exp(-dot(world/vec2f(0.70,0.37),world/vec2f(0.70,0.37))*3.0);
  return sky+params.low.rgb*atmosphere*0.045+params.background.rgb*0.12;
 }
-struct _vgsl_d0f4d5f5__RibbonBasis { azimuth: f32, inclination: f32, phase: f32 }
-fn _vgsl_d0f4d5f5__intoRibbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis) -> vec3f {
- let xy=_vgsl_d0f4d5f5__rotate(p.xy,basis.azimuth);
- let yz=_vgsl_d0f4d5f5__rotate(vec2f(xy.y,p.z),basis.inclination);
+struct _vgsl_b5b4dfb8__RibbonBasis { azimuth: f32, inclination: f32, phase: f32 }
+fn _vgsl_b5b4dfb8__intoRibbon(p: vec3f, basis: _vgsl_b5b4dfb8__RibbonBasis) -> vec3f {
+ let xy=_vgsl_b5b4dfb8__rotate(p.xy,basis.azimuth);
+ let yz=_vgsl_b5b4dfb8__rotate(vec2f(xy.y,p.z),basis.inclination);
  return vec3f(xy.x,yz);
 }
-fn _vgsl_d0f4d5f5__worldNormal(n: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis) -> vec3f {
- let yz=_vgsl_d0f4d5f5__rotate(n.yz,-basis.inclination);
- let xy=_vgsl_d0f4d5f5__rotate(vec2f(n.x,yz.x),-basis.azimuth);
+fn _vgsl_b5b4dfb8__worldNormal(n: vec3f, basis: _vgsl_b5b4dfb8__RibbonBasis) -> vec3f {
+ let yz=_vgsl_b5b4dfb8__rotate(n.yz,-basis.inclination);
+ let xy=_vgsl_b5b4dfb8__rotate(vec2f(n.x,yz.x),-basis.azimuth);
  return normalize(vec3f(xy,yz.y));
 }
 // x: orbital angle, y: across the band, z: signed surface distance, w: half-width.
-fn _vgsl_d0f4d5f5__ribbonCoordinates(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f32) -> vec4f {
- let q=_vgsl_d0f4d5f5__intoRibbon(p,basis);
+fn _vgsl_b5b4dfb8__ribbonCoordinates(p: vec3f, basis: _vgsl_b5b4dfb8__RibbonBasis, index: f32) -> vec4f {
+ let q=_vgsl_b5b4dfb8__intoRibbon(p,basis);
  let theta=atan2(q.y,q.x);
  let radius=0.70+index*0.035+0.045*sin(theta*3.0+basis.phase);
  let height=0.085*sin(theta*2.0+basis.phase);
@@ -87,22 +87,22 @@ fn _vgsl_d0f4d5f5__ribbonCoordinates(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasi
  return vec4f(theta,dot(delta,vec2f(c,s)),dot(delta,vec2f(-s,c)),
   0.105+0.025*sin(theta*2.0-basis.phase));
 }
-struct _vgsl_d0f4d5f5__Material { color: vec3f, opacity: f32 }
-fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f32, time: f32) -> _vgsl_d0f4d5f5__Material {
- let coordinates=_vgsl_d0f4d5f5__ribbonCoordinates(p,basis,index);
+struct _vgsl_b5b4dfb8__Material { color: vec3f, opacity: f32 }
+fn _vgsl_b5b4dfb8__ribbon(p: vec3f, basis: _vgsl_b5b4dfb8__RibbonBasis, index: f32, time: f32) -> _vgsl_b5b4dfb8__Material {
+ let coordinates=_vgsl_b5b4dfb8__ribbonCoordinates(p,basis,index);
  let theta=coordinates.x; let across=coordinates.y; let width=coordinates.w;
  let direction=vec2f(cos(theta),sin(theta));
  let twist=theta*2.0+basis.phase*0.38;
  let c=cos(twist); let s=sin(twist);
- let radial=max(0.001,length(_vgsl_d0f4d5f5__intoRibbon(p,basis).xy));
+ let radial=max(0.001,length(_vgsl_b5b4dfb8__intoRibbon(p,basis).xy));
  let angular=-2.0*across+s*0.135*cos(theta*3.0+basis.phase)-c*0.17*cos(theta*2.0+basis.phase);
  let localNormal=normalize(vec3f(-s*direction+(angular/radial)*vec2f(-direction.y,direction.x),c));
- let normal=_vgsl_d0f4d5f5__worldNormal(localNormal,basis);
+ let normal=_vgsl_b5b4dfb8__worldNormal(localNormal,basis);
  // Only the subpixel edge is antialiased. The surface has no density/focus blur.
  // Grazing bands project the same world-space edge into fewer screen pixels.
- let edgeAA=0.70/(min(params.viewport.x,params.viewport.y)*_vgsl_d0f4d5f5__ORBIT_RADIUS*params.style.y*max(0.12,abs(normal.z)));
+ let edgeAA=0.70/(min(params.viewport.x,params.viewport.y)*_vgsl_b5b4dfb8__ORBIT_RADIUS*params.style.y*max(0.12,abs(normal.z)));
  let opacity=(1.0-smoothstep(width-edgeAA,width+edgeAA,abs(across)))*0.90;
- if(opacity<0.001){return _vgsl_d0f4d5f5__Material(vec3f(0.0),0.0);}
+ if(opacity<0.001){return _vgsl_b5b4dfb8__Material(vec3f(0.0),0.0);}
  let light=normalize(vec3f(-0.48,-0.68,0.72));
  let diffuse=abs(dot(normal,light));
  let facing=abs(normal.z);
@@ -125,31 +125,31 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
  let lit=tint*(0.10+diffuse*0.46+rim*0.58+edge*0.30+filaments*0.15);
  let highlight=mix(params.highlight.rgb,vec3f(1.75,1.85,2.0),0.55);
  let radiance=(lit+highlight*(specular*1.15+strip*(0.20+fresnel*0.75)+travel*0.08+edge*rim*0.48))*depth*1.85;
- return _vgsl_d0f4d5f5__Material(radiance,opacity);
+ return _vgsl_b5b4dfb8__Material(radiance,opacity);
 }
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
  let aspect=max(0.01,params.viewport.z);
  let time=params.dynamics.x;
  let seed=params.dynamics.y;
  let energy=clamp(params.dynamics.w,0.0,1.0);
- let radius=_vgsl_d0f4d5f5__ORBIT_RADIUS*max(0.1,params.style.y);
+ let radius=_vgsl_b5b4dfb8__ORBIT_RADIUS*max(0.1,params.style.y);
  let world=(uv-vec2f(0.5,0.43))*vec2f(aspect,1.0)/min(aspect,1.0);
  let screen=world/radius;
  let radial2=dot(screen,screen);
- let background=_vgsl_d0f4d5f5__surroundings(world,time,seed)*clamp(params.dynamics.z,0.0,1.0);
+ let background=_vgsl_b5b4dfb8__surroundings(world,time,seed)*clamp(params.dynamics.z,0.0,1.0);
  if(radial2>=1.075){return vec4f(background,1.0);}
  let halfDepth=sqrt(max(0.0,1.075-radial2));
  let samples=72;
  let step=2.0*halfDepth/f32(samples);
- var bases: array<_vgsl_d0f4d5f5__RibbonBasis,3>;
+ var bases: array<_vgsl_b5b4dfb8__RibbonBasis,3>;
  var previous: array<f32,3>;
  let frontPoint=vec3f(screen*(1.0-0.10*halfDepth),halfDepth);
  for(var j=0;j<3;j++){
   let index=f32(j);
-  bases[j]=_vgsl_d0f4d5f5__RibbonBasis(-0.42+index*1.07+time*0.035,
+  bases[j]=_vgsl_b5b4dfb8__RibbonBasis(-0.42+index*1.07+time*0.035,
    0.92+index*0.77+0.13*sin(time*0.09+index*1.7),
    time*0.13+index*2.0944+seed*0.003);
-  previous[j]=_vgsl_d0f4d5f5__ribbonCoordinates(frontPoint,bases[j],index).z;
+  previous[j]=_vgsl_b5b4dfb8__ribbonCoordinates(frontPoint,bases[j],index).z;
  }
  var radiance=vec3f(0.0);
  var transmission=1.0;
@@ -159,7 +159,7 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
   var hits: array<f32,6>;
   for(var i=0;i<6;i++){hits[i]=-2.0;}
   for(var j=0;j<3;j++){
-   let distance=_vgsl_d0f4d5f5__ribbonCoordinates(point,bases[j],f32(j)).z;
+   let distance=_vgsl_b5b4dfb8__ribbonCoordinates(point,bases[j],f32(j)).z;
    // A grazing surface can enter and leave between same-sign coarse samples.
    // Probe quarters only near a possible tangency, preserving both crossings.
    let ambiguous=(distance<0.0)==(previous[j]<0.0)&&min(abs(distance),abs(previous[j]))<step*0.75;
@@ -172,7 +172,7 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
     var farDistance=distance;
     if(part+1<divisions){
      let subPoint=vec3f(screen*(1.0-0.10*farDepth),farDepth);
-     farDistance=_vgsl_d0f4d5f5__ribbonCoordinates(subPoint,bases[j],f32(j)).z;
+     farDistance=_vgsl_b5b4dfb8__ribbonCoordinates(subPoint,bases[j],f32(j)).z;
     }
     if((farDistance<0.0)!=(nearDistance<0.0)&&hitCount<2){
      var bracketNear=nearDepth;
@@ -182,7 +182,7 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
      for(var refine=0;refine<6;refine++){
       let middle=(bracketNear+bracketFar)*0.5;
       let middlePoint=vec3f(screen*(1.0-0.10*middle),middle);
-      let middleDistance=_vgsl_d0f4d5f5__ribbonCoordinates(middlePoint,bases[j],f32(j)).z;
+      let middleDistance=_vgsl_b5b4dfb8__ribbonCoordinates(middlePoint,bases[j],f32(j)).z;
       if((middleDistance<0.0)==(bracketDistance<0.0)){
        bracketNear=middle;bracketDistance=middleDistance;
       }else{bracketFar=middle;}
@@ -202,7 +202,7 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
    hits[selected]=-2.0;
    let hitPoint=vec3f(screen*(1.0-0.10*nearest),nearest);
    let band=selected/2;
-   let material=_vgsl_d0f4d5f5__ribbon(hitPoint,bases[band],f32(band),time);
+   let material=_vgsl_b5b4dfb8__ribbon(hitPoint,bases[band],f32(band),time);
    radiance+=transmission*material.opacity*material.color;
    transmission*=1.0-material.opacity;
   }
@@ -211,7 +211,7 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
  let exposure=clamp(params.dynamics.z,0.0,1.0)*(1.05+energy*0.10);
  return vec4f(max(radiance*exposure+background*transmission,vec3f(0.0)),1.0);
 }
-`;var fs=`// vgsl-module: /home/mlpc/dev/keta/2026-10-22/task/undertone-review/gpu/orbit-bright.wgsl
+`;var fs=`// vgsl-module: modules/0000.wgsl
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
 
@@ -244,11 +244,11 @@ fn _vgsl_d0f4d5f5__ribbon(p: vec3f, basis: _vgsl_d0f4d5f5__RibbonBasis, index: f
 
   return vec4f(color * contribution / max(brightness, 0.0001), 1.0);
 }
-`;var ps=`// vgsl-module: /home/mlpc/dev/keta/2026-10-22/task/undertone-review/gpu/orbit-blur.wgsl
-struct _vgsl_4f031bc9__BlurParams { texelSize: vec2f, direction: vec2f, radius: f32 }
+`;var ps=`// vgsl-module: modules/0000.wgsl
+struct _vgsl_b5b4dfb8__BlurParams { texelSize: vec2f, direction: vec2f, radius: f32 }
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
-@group(0) @binding(2) var<uniform> blur: _vgsl_4f031bc9__BlurParams;
+@group(0) @binding(2) var<uniform> blur: _vgsl_b5b4dfb8__BlurParams;
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let weights = array<f32, 5>(0.227027, 0.1945946, 0.1216216, 0.054054, 0.016216);
   let stride = blur.texelSize * blur.direction * blur.radius;
@@ -260,12 +260,12 @@ struct _vgsl_4f031bc9__BlurParams { texelSize: vec2f, direction: vec2f, radius: 
   }
   return vec4f(color, 1.0);
 }
-`;var ms=`// vgsl-module: /home/mlpc/dev/keta/2026-10-22/task/undertone-review/gpu/orbit-post.wgsl
-struct _vgsl_7ca807fe__PostParams { center: vec2f, bloomStrength: f32, pad: f32 }
+`;var ms=`// vgsl-module: modules/0000.wgsl
+struct _vgsl_b5b4dfb8__PostParams { center: vec2f, bloomStrength: f32, pad: f32 }
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var bloom: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
-@group(0) @binding(3) var<uniform> post: _vgsl_7ca807fe__PostParams;
+@group(0) @binding(3) var<uniform> post: _vgsl_b5b4dfb8__PostParams;
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let scene = textureSampleLevel(src, samp, uv, 0.0).rgb;
   let glow = textureSampleLevel(bloom, samp, uv, 0.0).rgb;

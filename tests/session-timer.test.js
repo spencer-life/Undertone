@@ -18,3 +18,16 @@ test('user pause and resume preserve remaining audible time and rearm the fade',
  c.timer.resumeSessionTimer();assert.equal(c.armed,52);c.audio.ctx.currentTime+=2;c.wall+=2000;assert.equal(c.timer.currentSessionTimer(),50);
  c.state.timer=0;c.timer.resetSessionTimer();c.timer.resumeSessionTimer();assert.equal(c.timer.currentSessionTimer(),null);assert.equal(c.cleared,true);
 });
+
+test('importing a backup with the current timer preserves its scheduled fade',async()=>{
+ const state={timer:5,master:35,route:'headphones'};
+ let applied=false;
+ const context={state,sessionStart:0,saved:[],history:[],cleanMixes:()=>[],cleanHistory:()=>[],
+  cleanSettings:s=>s,change(s){Object.assign(state,s);applied=true;},renderSaved(){},renderHistory(){},toast(){},$:()=>({}),
+  audio:{endAt:300,armTimer(seconds){this.endAt=200+seconds;}}};
+ vm.runInNewContext(source.slice(source.indexOf(' async function importBackup('),source.indexOf(' async function install('))+';this.importBackup=importBackup;',context);
+ const backup={version:1,settings:state,saved:[],history:[]};
+ await context.importBackup({size:200,text:async()=>JSON.stringify(backup)});
+ assert.equal(applied,true);
+ assert.equal(context.audio.endAt,300);
+});

@@ -3,3 +3,9 @@ allowBuilds:
   '@vgpu/adapter-node': false
   esbuild: false
   webgpu: false
+
+# vgpu 0.5.0 pins an older MCP server. Keep the matching security fixes in
+# the mise npm:vgpu sidecar when refreshing either dependency graph.
+overrides:
+  'vgpu>@modelcontextprotocol/server': 2.3.0
+  'zod@<4.6.6': 4.6.6

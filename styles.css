@@ -55,9 +55,9 @@ body.app-booting .stage-dock{opacity:0!important}
 .peek-meter i{display:block;width:2px;height:7px;background:var(--accent);border-radius:2px}
 .peek-meter i:nth-child(2){height:14px}.peek-meter i:nth-child(3){height:10px}
 body.playing .peek-meter i{animation:meter 1.7s ease-in-out infinite alternate}
-body.transport-tucked .stage-dock{opacity:0;transform:translateY(24px);pointer-events:none}
+body.transport-tucked .stage-dock{opacity:0;translate:0 12px;pointer-events:none}
 body.transport-tucked .transport-peek{display:inline-flex!important}
-.cinema .stage-dock{transition:opacity .42s cubic-bezier(.22,1,.36,1),transform .42s cubic-bezier(.22,1,.36,1)}
+.cinema .stage-dock{transition:opacity .42s cubic-bezier(.22,1,.36,1),translate .42s cubic-bezier(.22,1,.36,1)}
 
 .panel-head-actions{display:flex;align-items:center;gap:4px}
 .panel-install{min-height:40px;padding:6px 9px;font-size:11px}
@@ -167,7 +167,6 @@ body.transport-tucked .transport-peek{display:inline-flex!important}
 .nested-details{margin-top:8px}
 .panel{width:410px}
 .panel-tabs{grid-template-columns:repeat(3,1fr)}
-body.transport-tucked .stage-dock{transform:translateY(32px)}
 
 /* Palette selection changes artwork only; application chrome remains Graphite. */
 .dock-picker{padding:14px 16px}

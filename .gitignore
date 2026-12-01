@@ -6,3 +6,4 @@ dist/
 .netlify/
 .env
 .env.*
+vendor/black-hole.js

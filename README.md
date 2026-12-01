@@ -1,8 +1,6 @@
 # Undertone
 
-A no-build ambient audio PWA with stereo FLAC music, live binaural beats, and four generative scenes. Serve this directory over
-HTTPS or localhost; no compilation, external fonts, runtime packages, third-party streaming
-services, accounts, or API keys are required. The four bundled FLAC files total about 105 MB.
+A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. The four bundled FLAC files total about 105 MB.
 
 ## Run and verify
 
@@ -34,7 +32,7 @@ hosting metadata and its HUD script. The older `undertone-netlify-deploy.zip`
 was also found; `undertone-netlify-v4.zip` was not found. No existing Undertone
 Git checkout was found in the local development or Downloads directories.
 
-Verified production baseline: Netlify site `024413a7-613e-4a9c-9240-02ef9be77984`,
+Original September 2026 baseline: Netlify site `024413a7-613e-4a9c-9240-02ef9be77984`,
 manual production deploy `6ab1192844f2652114e323b5`, published
 2026-09-21T11:46:53Z. Source is now maintained in [spencer-life/Undertone](https://github.com/spencer-life/Undertone).
 The original ZIP remains available for rollback.
@@ -56,9 +54,9 @@ new music-forward balance.
 
 ## Deployment and updates
 
-Run `pnpm install --frozen-lockfile` and `pnpm build` to rebuild the approved Energy Orbit bundle and assemble `dist/`. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
+Run `pnpm install --frozen-lockfile` and `pnpm build` to rebuild Energy Orbit and Event Horizon and assemble `dist/`. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
 
-The existing Netlify site is configured with `netlify.toml`: validate syntax and tests, build, and publish `dist/`. GitHub Actions validates through the shared github-workflows baseline; Netlify owns deployment. See [CI](docs/ci.md).
+The live player is [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). Vercel builds `main` with `pnpm build` and serves `dist/`. Check the production alias’s Git SHA before comparing it with a checkout. The repository also retains its Netlify build configuration. See [CI](docs/ci.md).
 
 When changing runtime files, increment `CACHE` in `sw.js`. New service workers
 wait for existing tabs to close so a playing session is not replaced midway.

@@ -54,6 +54,8 @@ jobs:
           key: pnpm-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
           restore-keys: pnpm-${{ runner.os }}-${{ runner.arch }}-
       - run: mise run ci
+      - name: Verify the committed Energy Orbit bundle matches its sources
+        run: git diff --exit-code -- vendor/energy-orbit.js
   e2e:
     needs: changes
     if: ${{ needs.changes.outputs.e2e == 'true' }}

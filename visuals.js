@@ -16,31 +16,42 @@ const UT_THEMES={
 class UndertoneVisuals {
  constructor(canvas,getSettings,getAudio) {
   this.canvas=canvas; this.g=canvas.getContext('2d',{alpha:false});
-  this.settings=getSettings; this.audio=getAudio; this.time=0; this.last=0;
+  this.settings=getSettings; this.audio=getAudio; this.time=0;
   this.audioState={energy:0,bass:0,mid:0,high:0,pulse:0};
   this.audioBaseline=0;
   this.canvasFrame={time:0,viewport:{width:0,height:0,dpr:1},seed:604,palette:null,motion:0,brightness:1,reducedMotion:false,audio:this.audioState};
-  this.lastPaint=0; this.energy=0; this.dirty=true; this.activeScene=null;
-  this.orbitGPU=typeof UndertoneOrbitBridge==='function'?new UndertoneOrbitBridge(canvas,()=>{this.dirty=true;}):null;
-  this.blackHoleGPU=typeof UndertoneBlackHoleBridge==='function'?new UndertoneBlackHoleBridge(canvas,()=>{this.dirty=true;}):null;
-  // BFCache releases GPU devices; a restored page lazily reacquires only the active scene.
-  window.addEventListener('pagehide',()=>{this.orbitGPU?.dispose();this.blackHoleGPU?.dispose();});
+  this.lastPaint=null; this.nextPaint=0; this.frameId=null; this.suspended=false;
+  this.energy=0; this.dirty=true; this.activeScene=null;
+  this.frame=this.frame.bind(this);
+  this.invalidate=this.invalidate.bind(this);
+  this.orbitGPU=typeof UndertoneOrbitBridge==='function'?new UndertoneOrbitBridge(canvas,this.invalidate):null;
+  this.blackHoleGPU=typeof UndertoneBlackHoleBridge==='function'?new UndertoneBlackHoleBridge(canvas,this.invalidate):null;
+  window.addEventListener('pagehide',()=>{
+   this.suspended=true;this.pauseFrames();this.orbitGPU?.dispose();this.blackHoleGPU?.dispose();
+  });
   window.addEventListener('pageshow',()=>{
-   if(this.orbitGPU?.disposed)this.orbitGPU=new UndertoneOrbitBridge(canvas,()=>{this.dirty=true;});
-   if(this.blackHoleGPU?.disposed)this.blackHoleGPU=new UndertoneBlackHoleBridge(canvas,()=>{this.dirty=true;});
-   this.dirty=true;
+   this.suspended=false;
+   if(this.orbitGPU?.disposed)this.orbitGPU=new UndertoneOrbitBridge(canvas,this.invalidate);
+   if(this.blackHoleGPU?.disposed)this.blackHoleGPU=new UndertoneBlackHoleBridge(canvas,this.invalidate);
+   this.invalidate();
   });
   this.reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  this.reduced.addEventListener?.('change',()=>{this.dirty=true;});
+  this.reduced.addEventListener?.('change',this.invalidate);
+  document.addEventListener?.('visibilitychange',this.invalidate);
   this.resize=()=>{
-   const r=canvas.getBoundingClientRect(),dpr=Math.min(window.devicePixelRatio||1,1.5);
-   this.width=r.width;this.height=r.height;
-   canvas.width=Math.max(1,Math.round(r.width*dpr));canvas.height=Math.max(1,Math.round(r.height*dpr));
-   this.g?.setTransform(dpr,0,0,dpr,0,0);this.dirty=true;this.glassKey='';
+   const r=canvas.getBoundingClientRect();
+   // Preserve fine linework up to Full HD. Larger displays scale the same composition.
+   const dpr=Math.min(window.devicePixelRatio||1,1.5,Math.sqrt(2073600/Math.max(1,r.width*r.height)),4096/Math.max(1,r.width,r.height));
+   const width=Math.max(1,Math.round(r.width*dpr)),height=Math.max(1,Math.round(r.height*dpr));
+   if(this.width===r.width&&this.height===r.height&&canvas.width===width&&canvas.height===height)return;
+   this.width=r.width;this.height=r.height;this.canvasScale=dpr;
+   canvas.width=width;canvas.height=height;
+   this.g?.setTransform(width/(r.width||1),0,0,height/(r.height||1),0,0);
+   this.glassKey='';this.invalidate();
   };
   window.addEventListener('resize',this.resize);
   if(window.ResizeObserver){this.observer=new ResizeObserver(this.resize);this.observer.observe(canvas);}
-  this.resize();this.reseed(604);this.frame=this.frame.bind(this);requestAnimationFrame(this.frame);
+  this.resize();this.reseed(604);
  }
  reseed(seed){
   this.seed=seed;let k=seed>>>0;
@@ -49,7 +60,7 @@ class UndertoneVisuals {
   this.mist=Array.from({length:650},()=>({x:random(),y:random(),r:.35+random()*1.1,alpha:.12+random()*.3}));
   this.farRain=Array.from({length:65},()=>({x:random(),y:random(),speed:.09+random()*.15,len:.018+random()*.05}));
   this.lights=Array.from({length:27},()=>({x:random(),y:.2+random()*.67,r:.012+random()*.032,alpha:.2+random()*.65,warm:random()>.55}));
-  this.offset=seed*.0037;this.glassKey='';this.dirty=true;
+  this.offset=seed*.0037;this.glassKey='';this.invalidate();
  }
  hex(h){return [1,3,5].map(i=>parseInt(h.slice(i,i+2),16));}
  rgba(h,a){if(typeof h==='string'&&h.startsWith('rgb('))return h.replace('rgb(','rgba(').replace(')',','+a+')');return `rgba(${this.hex(h).join(',')},${a})`;}
@@ -87,25 +98,53 @@ class UndertoneVisuals {
   const sceneBoost=s.scene==='orbit'?1.65:s.scene==='horizon'?1.18:1;
   return Math.min(4,base*sceneBoost*reactive);
  }
+ queueFrame(){
+  if(this.frameId===null)this.frameId=requestAnimationFrame(this.frame);
+ }
+ pauseFrames(){
+  if(this.frameId!=null)cancelAnimationFrame(this.frameId);
+  this.frameId=null;this.lastPaint=null;this.nextPaint=0;
+ }
+ invalidate(){
+  this.dirty=true;
+  const s=this.settings();
+  if(this.suspended||document.hidden||s.blackout){
+   this.pauseFrames();
+   // Release a departed scene even when the app is dark.
+   if(s.scene!=='orbit')this.orbitGPU?.prepare(s.scene);
+   if(s.scene!=='horizon')this.blackHoleGPU?.prepare(s.scene);
+   return;
+  }
+  if(this.frameId===null)this.lastPaint=null;
+  this.queueFrame();
+ }
  frame(ms){
-  requestAnimationFrame(this.frame);const s=this.settings(),dt=this.last?Math.min((ms-this.last)/1000,.1):0;this.last=ms;
-  if(s.scene!=='orbit')this.orbitGPU?.prepare(s.scene);
-  if(s.scene!=='horizon')this.blackHoleGPU?.prepare(s.scene);
-  if(document.hidden||s.blackout)return;
-  this.orbitGPU?.prepare(s.scene);this.blackHoleGPU?.prepare(s.scene);
+  this.frameId=null;
+  const s=this.settings();
+  if(this.suspended||document.hidden||s.blackout){this.pauseFrames();return;}
   const still=s.motion===0||this.reduced.matches;
+  if(!still)this.queueFrame();
+  if(!this.dirty&&(still||ms+.5<this.nextPaint))return;
+  this.dirty=false;
+  this.orbitGPU?.prepare(s.scene);this.blackHoleGPU?.prepare(s.scene);
+  const interval=1000/(s.eco?20:30);
+  // Advance the deadline on the target cadence, retaining fractional refresh intervals.
+  if(this.nextPaint===0||ms+.5<this.nextPaint)this.nextPaint=ms+interval;
+  else this.nextPaint+=interval*(1+Math.floor((ms+.5-this.nextPaint)/interval));
+  const paintDt=this.lastPaint===null?0:Math.min(Math.max(0,(ms-this.lastPaint)/1000),.2);
+  const dt=Math.min(paintDt,.1);this.lastPaint=ms;
   let audio=this.audioState;
   if(still){
    audio.energy=0;audio.bass=0;audio.mid=0;audio.high=0;audio.pulse=0;this.audioBaseline=0;
-  }else audio=this.updateAudio(this.audio(),dt);
-  if(!still)this.time+=dt*this.motionRate(s,audio);
-  if(!this.dirty&&(still||ms-this.lastPaint<1000/(s.eco?20:30)))return;
-  const paintDt=this.lastPaint?Math.min((ms-this.lastPaint)/1000,.2):0;this.lastPaint=ms;
-  if(s.scene!==this.activeScene){this.previousScene=this.activeScene;this.activeScene=s.scene;this.transition=still?1:0;}
+  }else{
+   audio=this.updateAudio(this.audio(),dt);
+   this.time+=dt*this.motionRate(s,audio);
+  }
+  if(s.scene!==this.activeScene){this.previousScene=this.activeScene;this.activeScene=s.scene;this.transition=still||!this.previousScene?1:0;}
   // Stillness must finish an in-flight crossfade: no later frame will advance it.
   this.transition=still?1:Math.min(1,(this.transition||0)+paintDt/.9);
   this.energy=Math.max(0,Math.min(1,audio.energy*.70+audio.bass*.18+audio.pulse*.32));
-  this.render(s);this.dirty=false;
+  this.render(s);
  }
  render(s){
   const g=this.g,w=this.width,h=this.height;if(!g||!w||!h)return;
@@ -124,7 +163,7 @@ class UndertoneVisuals {
   g.globalAlpha=1-s.brightness/100;g.fillStyle='#090a0c';g.fillRect(0,0,w,h);g.globalAlpha=1;
  }
  canvasContract(s){
-  const c=this.canvasFrame;c.time=this.time+this.offset;c.viewport.width=this.width;c.viewport.height=this.height;c.viewport.dpr=Math.min(window.devicePixelRatio||1,1.5);c.seed=this.seed;c.palette=UT_THEMES[s.theme];c.motion=s.motion/100;c.brightness=s.brightness/100;c.reducedMotion=this.reduced.matches;c.audio=this.audioState;return c;
+  const c=this.canvasFrame;c.time=this.time+this.offset;c.viewport.width=this.width;c.viewport.height=this.height;c.viewport.dpr=this.canvasScale;c.seed=this.seed;c.palette=UT_THEMES[s.theme];c.motion=s.motion/100;c.brightness=s.brightness/100;c.reducedMotion=this.reduced.matches;c.audio=this.audioState;return c;
  }
  renderScene(scene,g,w,h,t,p,a){g.save();g.globalAlpha=a;if(scene==='rain')this.wetGlass(g,w,h,t,p,a);else if(scene==='dunes')this.silk(g,w,h,t,p,a);else if(scene==='orbit')this.orbit(g,w,h,t,p,a);else if(scene==='horizon')this.blackHole(g,w,h,t,p,a);else this.contours(g,w,h,t,p,a);g.restore();}
  glow(g,x,y,r,color,opacity){const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,this.rgba(color,opacity));v.addColorStop(.45,this.rgba(color,opacity*.4));v.addColorStop(1,this.rgba(color,0));g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2);}
@@ -136,8 +175,9 @@ class UndertoneVisuals {
   if(!cache||cache.key!==key){
    // Allocate only on viewport/theme/seed changes. No Path2D or gradient churn.
    const glow=cache?.glow||document.createElement('canvas');
-   glow.width=Math.max(1,Math.ceil(w*.5));glow.height=Math.max(1,Math.ceil(h*.5));
-   const light=glow.getContext('2d');light.setTransform(.5,0,0,.5,0,0);
+   const glowScale=.5*Math.min(1,this.canvasScale);
+   glow.width=Math.max(1,Math.ceil(w*glowScale));glow.height=Math.max(1,Math.ceil(h*glowScale));
+   const light=glow.getContext('2d');light.setTransform(glow.width/w,0,0,glow.height/h,0,0);
    let k=this.seed>>>0;const random=()=>{k=(1664525*k+1013904223)>>>0;return k/4294967296;};
    const phase=Array.from({length:6},()=>random()*Math.PI*2);
    const accents=theme.contourAccents||[p[3],p[2],p[4]];
@@ -196,8 +236,9 @@ class UndertoneVisuals {
   let cache=this.silkCache;
   if(!cache||cache.key!==key){
    const glow=cache?.glow||document.createElement('canvas');
-   glow.width=Math.max(1,Math.ceil(w*.5));glow.height=Math.max(1,Math.ceil(h*.5));
-   const light=glow.getContext('2d');light.setTransform(.5,0,0,.5,0,0);
+   const glowScale=.5*Math.min(1,this.canvasScale);
+   glow.width=Math.max(1,Math.ceil(w*glowScale));glow.height=Math.max(1,Math.ceil(h*glowScale));
+   const light=glow.getContext('2d');light.setTransform(glow.width/w,0,0,glow.height/h,0,0);
    let k=this.seed>>>0;const random=()=>{k=(1664525*k+1013904223)>>>0;return k/4294967296;};
    const baseY=new Float32Array(layers),tilt=new Float32Array(layers),amp=new Float32Array(layers);
    const amp2=new Float32Array(layers),freq=new Float32Array(layers),phase=new Float32Array(layers);
@@ -347,7 +388,7 @@ class UndertoneVisuals {
  glassBackground(w,h,p){
   const theme=this.canvasFrame.palette||UT_THEMES.ocean,prism=theme.glassAccents||null;
   const key=[Math.round(w),Math.round(h),this.seed,theme.name,p.join('')].join(':');if(this.glassKey===key)return;
-  this.glassKey=key;const c=this.glass||document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const g=c.getContext('2d');
+  this.glassKey=key;const c=this.glass||document.createElement('canvas');const rasterScale=Math.min(1,this.canvasScale);c.width=Math.max(1,Math.round(w*rasterScale));c.height=Math.max(1,Math.round(h*rasterScale));const g=c.getContext('2d');g.setTransform(c.width/w,0,0,c.height/h,0,0);
   const alphaColor=(value,alpha)=>value[0]==='r'?value.replace('rgb(','rgba(').replace(')',','+alpha+')'):this.rgba(value,alpha);
   const bg=g.createLinearGradient(0,0,w,h),neutralMid=this.blend('#111419',p[1],.12);bg.addColorStop(0,'#090b0d');bg.addColorStop(.48,neutralMid);bg.addColorStop(1,'#090b0d');g.fillStyle=bg;g.fillRect(0,0,w,h);
   const scale=Math.min(w,h),glowA=prism?prism[0]:p[2],glowB=prism?prism[2%prism.length]:p[3];
@@ -369,7 +410,7 @@ class UndertoneVisuals {
   b.beginPath();b.ellipse(24,24,14.3,17.3,0,.18,1.75);b.strokeStyle='#e6eef299';b.lineWidth=.9;b.stroke();b.beginPath();b.ellipse(21,18,8,10,-.2,3.65,4.7);b.strokeStyle='#ffffff5e';b.lineWidth=.75;b.stroke();this.bead=bead;
   // Cache static condensation and tiny refracting beads into a foreground plate.
   const plate=this.glassPlate||document.createElement('canvas');plate.width=c.width;plate.height=c.height;
-  const pg=plate.getContext('2d');
+  const pg=plate.getContext('2d');pg.setTransform(c.width/w,0,0,c.height/h,0,0);
   for(const m of this.mist){pg.globalAlpha=m.alpha*.34;pg.drawImage(bead,m.x*w-m.r,m.y*h-m.r,m.r*2,m.r*2.5);}
   for(let i=0;i<this.drops.length;i++){const d=this.drops[i];if(!d.moving)this.glassDrop(pg,d,i,w,h,0,1);}
   this.glassPlate=plate;
@@ -391,7 +432,8 @@ class UndertoneVisuals {
   g.save();g.globalAlpha=a*.9;g.beginPath();g.ellipse(x,y,r*.68,r*.82*stretch,0,0,Math.PI*2);g.clip();
   const sample=Math.max(1,Math.min(20,w,h));
   const sx=Math.max(0,Math.min(w-sample,(w-x)*.78)),sy=Math.max(0,Math.min(h-sample,y*.72));
-  g.drawImage(this.glass,sx,sy,sample,sample,x-r,y-r*stretch,r*2,r*2*stretch);g.restore();
+  const scaleX=this.glass.width/w,scaleY=this.glass.height/h;
+  g.drawImage(this.glass,sx*scaleX,sy*scaleY,sample*scaleX,sample*scaleY,x-r,y-r*stretch,r*2,r*2*stretch);g.restore();
   g.globalAlpha=a*(d.moving?.94:.78);g.drawImage(this.bead,x-r,y-r*stretch,r*2,r*2*stretch);
  }
  wetGlass(g,w,h,t,p,a){

@@ -94,11 +94,7 @@ remain separate. Physical-device/listening/contrast limits still apply.
 
 ## Deployment boundary
 
-Vercel's native Git integration owns `energy-orbit-lab` previews. The existing
-Netlify main configuration remains untouched; GitHub Actions never runs a provider
-CLI deployment or deploy hook. CI passing is distinct from a Vercel build succeeding
-and from inspecting a rendered scene. Do not merge the temporary validation PR to
-main as a side effect of preview work.
+Vercel serves the live player at [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). `vercel.json` selects the static build in `dist/`. Check the deployment's Git SHA for both the production alias and the branch preview. GitHub Actions tests the change independently.
 
 ## Historical evidence
 
