@@ -140,6 +140,10 @@ NODE
 }
 
 run_a11y "main"
+agent-browser --session "$SESSION" click "#settingsButton"
+agent-browser --session "$SESSION" wait 300
+run_a11y "settings"
+agent-browser --session "$SESSION" click "#settingsButton"
 
 for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQuickButton" "color:#colorQuickButton" "timer:#timerButton" "route:#routeQuick"; do
   name="${spec%%:*}"
