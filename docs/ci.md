@@ -35,7 +35,7 @@ that syntax. Inline pinned provider actions satisfy both without disabling audit
 
 Mise caches locked tools. The actual `pnpm store path` is exported by a mise task
 and cached with OS/architecture/lockfile keys. GPU CI also caches the portable
-software-renderer download; Visual Review caches its pinned browser binary.
+software-renderer download. Visual Review uses the runner’s installed Chrome when available.
 E2E/GPU share an OS/architecture/version-keyed npm download cache for the pinned
 agent-browser package (`~/.npm/_cacache`, excluding npm configuration and logs).
 The QA harness is freshly installed with `--prefer-offline`; installed package
@@ -75,8 +75,7 @@ fail; it cannot yield an all-green skipped suite.
 
 Visual Review builds through the shared mise prerequisite once and captures 30
 scene/theme/motion samples. The six duplicated responsive captures were removed;
-E2E owns the 13-viewport screenshots and asserted geometry/a11y matrix. The pinned
-Playwright 1.55.0 browser is cached by OS/architecture/version. Generated evidence
+E2E owns the 13-viewport screenshots and asserted geometry/a11y matrix. The project lockfile pins Playwright. On machines without Chrome, the script installs its paired Chromium headless shell. CI keys that fallback cache by OS, architecture and lockfile. Generated evidence
 is always fresh, and uploaded E2E/GPU artifacts exclude installed QA harness
 packages. No test verdict or screenshot cache is used.
 
