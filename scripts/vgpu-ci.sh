@@ -26,11 +26,11 @@ if ! pnpm exec vgpu doctor --pretty >"$OUT/doctor.txt" 2>&1; then
 fi
 pnpm check:orbit >"$OUT/check-orbit.txt" 2>&1
 pnpm render:orbit >"$OUT/render-orbit.txt" 2>&1
-pnpm build:orbit >"$OUT/build-orbit.txt" 2>&1
+pnpm build:assets >"$OUT/build-assets.txt" 2>&1
 cp artifacts/orbit-t0.ppm artifacts/orbit-t25.ppm "$OUT/"
 tar -czf "$OUT/review-runtime.tgz" index.html styles.css layout.css app.js visuals.js \
   orbit-bridge.js black-hole-bridge.js audio.js audio-worklet.js music-library.js \
-  tracks.js webmcp.js sw.js manifest.webmanifest icons vendor gpu scripts tests package.json
+  tracks.js webmcp.js sw.js manifest.webmanifest icons vendor gpu scripts tests package.json -C vendor undertone.css
 
 if [[ -n "${AGENT_BROWSER_BIN:-}" ]]; then
   : "${AGENT_BROWSER_BIN}"

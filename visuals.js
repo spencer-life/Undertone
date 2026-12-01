@@ -169,7 +169,7 @@ class UndertoneVisuals {
  glow(g,x,y,r,color,opacity){const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,this.rgba(color,opacity));v.addColorStop(.45,this.rgba(color,opacity*.4));v.addColorStop(1,this.rgba(color,0));g.fillStyle=v;g.fillRect(x-r,y-r,r*2,r*2);}
  contours(g,w,h,t,p,a){
   const c=this.canvasFrame,theme=c.palette||UT_THEMES.ocean,audio=c.audio||this.audioState;
-  const count=w<650?64:88,segments=160;
+  const count=w<650?64:88,segments=w<650?112:160;
   const key=[w,h,c.viewport.dpr,this.seed,theme.name].join(':');
   let cache=this.contourCache;
   if(!cache||cache.key!==key){
@@ -362,16 +362,36 @@ class UndertoneVisuals {
   const sphere=g.createRadialGradient(cx-r*.22,cy-r*.3,r*.04,cx,cy,r);
   sphere.addColorStop(0,this.rgba(q[2],.1));sphere.addColorStop(.65,this.rgba(q[1],.25));sphere.addColorStop(.92,this.rgba(q[3],.17));sphere.addColorStop(1,this.rgba(q[0],0));g.fillStyle=sphere;g.fillRect(cx-r,cy-r,r*2,r*2);
   g.translate(cx,cy);g.rotate(-.4+t*.075);
+  // At phone sizes an arc needs fewer vertices to stay below a pixel of deviation.
+  // The angular basis and stroke colors are constant as the ribbons rotate.
+  const segments=w<650?96:180;
+  let mesh=this.orbitMesh;
+  if(!mesh||mesh.segments!==segments||mesh.palette!==q){
+   const basis=Array.from({length:segments+1},(_,i)=>{
+    const angle=i/segments*Math.PI*2;
+    return {cos:Math.cos(angle),sin:Math.sin(angle),
+     sin2:Math.sin(angle*2),cos2:Math.cos(angle*2),
+     sin3:Math.sin(angle*3),cos3:Math.cos(angle*3),
+     cos7:Math.cos(angle*7),sin7:Math.sin(angle*7)};
+   });
+   const colors=Array.from({length:68},(_,j)=>this.color(q,.28+.53*Math.sin(j/67*Math.PI)**2));
+   mesh=this.orbitMesh={basis,colors,segments,palette:q};
+  }
+  const {basis,colors}=mesh;
   for(let j=0;j<68;j++){
    const d=j/67,inclination=d*Math.PI+t*.18,phase=t*.32+d*4.5;
+   const sinPhase=Math.sin(phase),cosPhase=Math.cos(phase);
+   const radiusX=r*(.87+.17*Math.sin(d*3.14)),radiusY=r*Math.cos(inclination)*.85;
    g.beginPath();
-   for(let i=0;i<=180;i++){
-    const q=i/180*Math.PI*2,warp=1+.045*Math.sin(q*3+phase)+.018*Math.cos(q*7-phase);
-    const x=Math.cos(q)*r*(.87+.17*Math.sin(d*3.14))*warp;
-    const y=Math.sin(q)*r*Math.cos(inclination)*.85+Math.sin(q*2+phase)*r*.035;
+   for(let i=0;i<=segments;i++){
+    const angle=basis[i];
+    const warp=1+.045*(angle.sin3*cosPhase+angle.cos3*sinPhase)
+     +.018*(angle.cos7*cosPhase+angle.sin7*sinPhase);
+    const x=angle.cos*radiusX*warp;
+    const y=angle.sin*radiusY+(angle.sin2*cosPhase+angle.cos2*sinPhase)*r*.035;
     i?g.lineTo(x,y):g.moveTo(x,y);
    }
-   g.strokeStyle=this.color(q,.28+.53*Math.pow(Math.sin(d*Math.PI),2));g.globalAlpha=a*(.06+.19*Math.pow(Math.sin(d*9+t*.12)*.5+.5,3));g.lineWidth=.7;g.stroke();
+   g.strokeStyle=colors[j];g.globalAlpha=a*(.06+.19*Math.pow(Math.sin(d*9+t*.12)*.5+.5,3));g.lineWidth=.7;g.stroke();
   }
   // A few close elliptical paths carry broad, softly graduated highlights.
   for(let j=0;j<4;j++){

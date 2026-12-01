@@ -44,6 +44,24 @@ test('orb geometry visibly changes with elapsed time',()=>{
  const a=sample(0),b=sample(5);let square=0;for(let i=0;i<a.length;i++)square+=(a[i]-b[i])**2;assert(Math.sqrt(square/a.length)>10,'orb should move noticeably within five scene seconds');
 });
 
+test('Canvas Orbit reuses static geometry and palette while framing phones with fewer vertices',()=>{
+ const {visual}=visualHarness();
+ let vertices=0;
+ const gradient={addColorStop(){}};
+ const g={createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},beginPath(){},
+  lineTo(){vertices++;},moveTo(){vertices++;},stroke(){},save(){},restore(){},ellipse(){}};
+ function draw(w,t,palette){
+  vertices=0;visual.canvasFrame.palette={orbitAccents:palette};
+  visual.orbit(g,w,844,t,palette,1);return vertices;
+ }
+ const dark=['#010101','#222222','#444444','#666666','#888888'];
+ const light=['#111111','#333333','#777777','#aaaaaa','#ffffff'];
+ const phone=draw(390,0,dark),cached=visual.orbitMesh;
+ assert.equal(draw(390,2,dark),phone);assert.equal(visual.orbitMesh,cached);
+ draw(390,2,light);assert.notDeepEqual(visual.orbitMesh.colors,cached.colors);
+ assert.ok(draw(1280,2,light)>phone);
+});
+
 function gpuVisualHarness(){
  const handlers={},instances=[],settings={motion:0,blackout:false,eco:false,scene:'orbit',theme:'ocean',brightness:80};
  const media={matches:false,addEventListener(){}};

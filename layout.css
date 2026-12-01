@@ -172,14 +172,16 @@ button[aria-pressed=true].choice,
 .tune-group[open]>summary{color:color-mix(in srgb,var(--text) 88%,var(--state-tint))}
 .dock-picker:not([hidden]){
  border-color:color-mix(in srgb,var(--line) 78%,var(--state-tint) 22%);
- transform-origin:50% 100%;
- animation:dock-picker-unfold .24s cubic-bezier(.22,1,.36,1) both
+ animation:picker-enter 150ms cubic-bezier(.22,1,.36,1)
 }
-@keyframes dock-picker-unfold{
- from{opacity:0;transform:translateX(-50%) translateY(7px) scaleY(.96)}
- to{opacity:1;transform:translateX(-50%) translateY(0) scaleY(1)}
+@keyframes picker-enter{from{opacity:.25;translate:0 4px}to{opacity:1;translate:0 0}}
+@supports (transition-behavior:allow-discrete){
+ .dock-picker[data-dismiss][hidden]{opacity:0;translate:0 3px;pointer-events:none;transition:opacity 100ms ease-out,translate 100ms ease-out,display 100ms allow-discrete}
 }
-@media(prefers-reduced-motion:reduce){.dock-picker:not([hidden]){animation:none}}
+@media(prefers-reduced-motion:reduce){
+ .dock-picker:not([hidden]){animation:none}
+ .dock-picker[data-dismiss][hidden]{transition:none}
+}
 .cinema .stage-dock>*,
 .cinema .stage-dock .playback,
 .cinema .stage-dock .dock-visual-picks,
@@ -771,3 +773,6 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
 #settingsPicker{width:min(370px,calc(100% - 24px));padding:8px;scrollbar-gutter:auto}
 #dockTimer{font-size:11px;font-variant-numeric:tabular-nums;color:var(--secondary)}
 #dockTimer:empty{display:none}
+
+#transportDock:has(#dockTimer:not(:empty)){width:min(320px,calc(100% - 20px));grid-template-columns:minmax(72px,1fr) minmax(0,1.55fr)}
+#settingsButton:has(#dockTimer:not(:empty)){gap:5px}

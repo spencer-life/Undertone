@@ -1,10 +1,13 @@
 # Undertone
 
-A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. The four bundled FLAC files total about 105 MB.
+A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the styles and GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. The four bundled FLAC files total about 105 MB.
 
 ## Run and verify
 
 ```sh
+pnpm dev
+# Vite development server at http://127.0.0.1:4178
+# Or serve compiled assets with the QA preview:
 pnpm preview
 # Open http://localhost:4178
 # Or: pnpm preview --port 4192
@@ -12,7 +15,7 @@ pnpm run check
 pnpm test
 ```
 
-The development server sends `Cache-Control: no-store` and disables new service-worker registration. Use a fresh port if a previous production preview already controls the origin; production files retain their normal offline behavior.
+Both local development commands disable new service-worker registration. The QA preview sends `Cache-Control: no-store`. Use a fresh port if a previous production preview already controls the origin; production files retain their normal offline behavior.
 
 Open `/tests/audio-browser.html` from a fresh origin (for example
 `http://127.0.0.1:4178/tests/audio-browser.html`) and press **Run audio checks**.
@@ -39,7 +42,7 @@ The original ZIP remains available for rollback.
 
 ## Structure
 
-- `index.html`, `styles.css`, `layout.css`: accessible controls and integrated stage.
+- `index.html`, `undertone.css`, `styles.css`, `layout.css`: accessible controls and integrated stage. Vite combines scoped Tailwind utilities with the existing stylesheet cascade.
 - `app.js`: settings, saved mixes, playback, timer, TV navigation, PWA lifecycle.
 - `visuals.js`: seeded Canvas scenes and nine dark palettes, including Noir.
 - `audio.js`, `audio-worklet.js`: live tones, generated music, effects and continuous textures.
@@ -54,7 +57,7 @@ new music-forward balance.
 
 ## Deployment and updates
 
-Run `pnpm install --frozen-lockfile` and `pnpm build` to rebuild Energy Orbit and Event Horizon and assemble `dist/`. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
+Run `pnpm install --frozen-lockfile` and `pnpm build` to compile styles, rebuild Energy Orbit and Event Horizon, and assemble `dist/`. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
 
 The live player is [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). Vercel builds `main` with `pnpm build` and serves `dist/`. Check the production alias’s Git SHA before comparing it with a checkout. The repository also retains its Netlify build configuration. See [CI](docs/ci.md).
 

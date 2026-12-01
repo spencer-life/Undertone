@@ -8,6 +8,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 class PreviewHandler(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        if path.split('?', 1)[0] == '/undertone.css':
+            return str(ROOT / 'vendor' / 'undertone.css')
+        return super().translate_path(path)
+
     def end_headers(self):
         self.send_header('Cache-Control', 'no-store')
         super().end_headers()

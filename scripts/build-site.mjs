@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.join(root, 'dist');
 // Explicit release boundary: never publish tests, handoffs, tooling or .git.
 const files = [
-  'index.html', 'styles.css', 'layout.css', 'app.js', 'visuals.js',
+  'index.html', 'app.js', 'visuals.js',
   'audio.js', 'audio-worklet.js', 'music-library.js', 'tracks.js',
   'orbit-bridge.js', 'black-hole-bridge.js', 'webmcp.js', 'sw.js', 'manifest.webmanifest', '_headers',
   'icons', 'assets/music', 'assets/brand', 'vendor/energy-orbit.js', 'vendor/black-hole.js', 'vendor/LICENSE.vgpu',
@@ -19,6 +19,8 @@ for (const file of files) {
   await mkdir(path.dirname(destination), { recursive: true });
   await cp(path.join(root, file), destination, { recursive: true });
 }
+// Keep the CSS URL identical in Vite development and the installed app.
+await cp(path.join(root, 'vendor/undertone.css'), path.join(output, 'undertone.css'));
 // A missing shell asset would make service-worker installation fail atomically.
 const worker = await readFile(path.join(output, 'sw.js'), 'utf8');
 const assetList = worker.match(/const ASSETS = \[([\s\S]*?)\];/);

@@ -115,7 +115,7 @@
    if(state.musicSource==='generated'){musicLoading=false;trackPlayer?.stop(.7);musicMessage='Generated music selected.';}
    else if(audio.ready){musicWork=prepareMusic();musicWork.catch(e=>toast(e.message+' Choose another track or Generated music.'));}
    else musicMessage='Ready to load when you press Play.';
-  }if(sessionStart!==null&&Object.keys(patch).some(k=>!['theme','scene','seed','motion','brightness','eco','keepAwake','blackout','breathing','timer'].includes(k)))sessionMixed=true;if(previous.timer!==state.timer&&sessionStart!==null){sessionTimerRemaining=state.timer>0?state.timer*60:null;sessionTimerDeadline=playing&&sessionTimerRemaining!==null&&audio.ctx?audio.ctx.currentTime+sessionTimerRemaining:null;if(audio.ctx){if(sessionTimerRemaining!==null)audio.armTimer(sessionTimerRemaining);else audio.clearTimer();}}if(previous.seed!==state.seed)visual.reseed(state.seed);else if(['theme','scene','motion','brightness','eco','blackout'].some(k=>previous[k]!==state[k]))visual.invalidate();if(previous.keepAwake!==state.keepAwake){if(state.keepAwake&&playing)acquireWake();else releaseWake();}sync();persist();if(notice)toast(notice);return musicWork;}
+  }if(sessionStart!==null&&Object.keys(patch).some(k=>!['theme','scene','seed','motion','brightness','eco','keepAwake','blackout','breathing','timer'].includes(k)))sessionMixed=true;if(previous.timer!==state.timer&&sessionStart!==null){sessionTimerRemaining=state.timer>0?state.timer*60:null;sessionTimerDeadline=playing&&sessionTimerRemaining!==null&&audio.ctx?audio.ctx.currentTime+sessionTimerRemaining:null;if(audio.ctx){if(sessionTimerRemaining!==null)audio.armTimer(sessionTimerRemaining);else audio.clearTimer();}}if(previous.seed!==state.seed||previous.scene!==state.scene)revealScene();if(previous.seed!==state.seed)visual.reseed(state.seed);else if(['theme','scene','motion','brightness','eco','blackout'].some(k=>previous[k]!==state[k]))visual.invalidate();if(previous.keepAwake!==state.keepAwake){if(state.keepAwake&&playing)acquireWake();else releaseWake();}sync();persist();if(notice)toast(notice);return musicWork;}
  function setPreset(key){const p=PRESETS[key],patch={preset:key};for(const k of ['hz','carrier','beats','beatVolume','pad','melody','rain','ocean','noise','noiseType','score'])patch[k]=p[k];change(patch);announce(`${p.label}. ${p.beats?p.hz+' hertz, '+(state.route==='headphones'?'binaural':'speaker pulse'):'Beat layer off'}.`);revealHero();}
  function updatePlayback(){document.body.classList.toggle('playing',playing);if(!playing){document.body.classList.remove('transport-tucked');$('transportPeek').hidden=true;stopTransportTimer();}$('playIcon').setAttribute('href',playing?'#i-pause':'#i-play');const starting=!playing&&$('stagePlay').disabled;$('playButtonLabel').textContent=starting?'Starting…':playing?'Pause':'Play';$('playButton').setAttribute('aria-label',starting?'Starting audio':playing?'Pause audio':sessionStart!==null?'Play: resume listening':'Play audio');$('playButton').title=playing?'Pause (Space)':'Play (Space)';$('stagePlay').hidden=playing;$('stagePlay').innerHTML=$('stagePlay').disabled?'Starting…':icon('play')+(sessionStart!==null?'Resume listening':'Start listening');$('musicQuickSub').textContent=musicLoading?'Loading…':state.musicSource==='library'?(state.autoMix?'Library · Auto mix':'Library'):'Generated';$('musicQuickButton').setAttribute('aria-label',`Music: ${musicTitle()}, ${$('musicQuickSub').textContent}. Choose music.`);$('musicQuickButton').title=`Music: ${musicTitle()} · ${$('musicQuickSub').textContent}`;if(navigator.mediaSession)try{navigator.mediaSession.playbackState=playing?'playing':'paused';}catch(_){}if(playing)scheduleTransportTuck();$('breathOverlay').hidden=!state.breathing||!playing||state.blackout;$('stageCenter').style.visibility=state.breathing&&playing&&!state.blackout?'hidden':'';syncBreathingGuide();}
  async function togglePlay(){
@@ -161,7 +161,24 @@
    updatePlayback();
   }
  }
- function updateTimer(){const remain=sessionStart!==null?currentSessionTimer():null,active=state.timer>0;$('timerReadout').textContent=active?(remain!==null?timeFormat(remain):state.timer+'m'):'';$('dockTimer').textContent=$('timerReadout').textContent;$('timerButton').setAttribute('aria-label',active?`Timer: ${state.timer} minutes${remain!==null?`, ${timeFormat(remain)} remaining`:''}. Change session timer.`:'Set session timer');$('timerButton').title=active?`Timer: ${state.timer} minutes${remain!==null?`, ${timeFormat(remain)} remaining`:''}`:'Set session timer';const progress=remain!==null&&state.timer>0?clamp(1-remain/(state.timer*60),0,1)*100:0;$('sessionProgress').style.width=progress+'%';}
+ function updateTimer(){
+  const remain=sessionStart!==null?currentSessionTimer():null;
+  const active=state.timer>0;
+  const countdown=remain===null?'':timeFormat(remain);
+  const label=active?(countdown||state.timer+'m'):'';
+  if($('timerReadout').textContent!==label){
+   $('timerReadout').textContent=label;
+   $('dockTimer').textContent=label;
+  }
+  const title=active?`Timer: ${state.timer} minutes${countdown?', '+countdown+' remaining':''}`:'Set session timer';
+  if($('timerButton').title!==title){
+   $('timerButton').title=title;
+   $('timerButton').setAttribute('aria-label',active?title+'. Change session timer.':title);
+  }
+  const progress=active&&remain!==null?clamp(1-remain/(state.timer*60),0,1):0;
+  $('sessionProgress').style.transform=`scaleX(${progress})`;
+ }
+
  async function finishSession(auto=false){if(busy||autoEnding)return;autoEnding=true;busy=true;try{if(sessionStart!==null&&audio.ctx){const elapsed=Math.max(0,audio.ctx.currentTime-sessionStart);if(elapsed>=20){const s=sessionSnapshot||state;history.unshift({id:String(Date.now()),date:Date.now(),seconds:Math.round(elapsed),preset:s.preset,hz:s.hz,beats:s.beats,route:s.route,rating:null,mixed:sessionMixed});history=history.slice(0,40);}}await audio.stop();trackPlayer?.stop();playing=false;sessionStart=null;sessionSnapshot=null;sessionTimerRemaining=null;sessionTimerDeadline=null;releaseWake();persist();renderHistory();updatePlayback();updateTimer();revealHero();wakeUI();if(auto)toast('Session complete. Take a moment before the next thing.');else toast('Session ended. Your mix is ready for next time.');}catch(e){toast('Could not stop normally. Reload the page to stop all audio.');console.error(e);}finally{autoEnding=false;busy=false;}}
  function setTimer(minutes){change({timer:minutes});updateTimer();announce(minutes?`${minutes}-minute timer. Audio fades out at the end.`:'Timer off.');}
  function revealHero(){clearTimeout(heroTimer);$('stageCenter').classList.remove('is-faded');if(playing&&!cinema)heroTimer=setTimeout(()=>$('stageCenter').classList.add('is-faded'),13000);}
@@ -189,8 +206,8 @@
   if(revision===tabMotionRevision){incoming.cancel();tabAnimations=[];}
  }
  function finishPanelClose(){const scrim=$('scrim');scrim.hidden=true;scrim.classList.remove('is-closing');document.body.classList.remove('panel-open');$('shell').removeAttribute('inert');$('shell').removeAttribute('aria-hidden');if(prevFocus&&prevFocus.getClientRects().length)prevFocus.focus();else $('settingsButton').focus();resetIdle();}
- function openPanel(name='tune'){clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();closeDockPickers({linger:false});prevFocus=document.activeElement;wakeUI();const scrim=$('scrim');scrim.hidden=false;scrim.classList.remove('is-closing');document.body.classList.add('panel-open');$('shell').setAttribute('inert','');$('shell').setAttribute('aria-hidden','true');setTabState(name);requestAnimationFrame(()=>requestAnimationFrame(()=>scrim.classList.add('is-open')));$('closePanel').focus();}
- function closePanel(){const scrim=$('scrim');if(scrim.hidden)return;closeDockPickers();clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();scrim.classList.remove('is-open');scrim.classList.add('is-closing');if(motionReduced())finishPanelClose();else panelCloseTimer=setTimeout(finishPanelClose,360);}
+ function openPanel(name='tune'){clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();closeDockPickers({linger:false});prevFocus=document.activeElement;wakeUI();const scrim=$('scrim');scrim.hidden=false;scrim.classList.remove('is-closing');document.body.classList.add('panel-open');$('shell').setAttribute('inert','');$('shell').setAttribute('aria-hidden','true');setTabState(name);void scrim.offsetWidth; scrim.classList.add('is-open');$('closePanel').focus();}
+ function closePanel(){const scrim=$('scrim');if(scrim.hidden||scrim.classList.contains('is-closing'))return;closeDockPickers();clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();scrim.classList.remove('is-open');scrim.classList.add('is-closing');if(motionReduced())finishPanelClose();else panelCloseTimer=setTimeout(finishPanelClose,180);}
  let transportTimer=null;
  function stopTransportTimer(){clearTimeout(transportTimer);transportTimer=null;}
  function revealTransport({temporary=true}={}){stopTransportTimer();document.body.classList.remove('transport-tucked');$('transportPeek').hidden=true;if(temporary&&playing)scheduleTransportTuck(8000);}
@@ -199,8 +216,19 @@
  function wakeUI(){document.body.classList.remove('idle');resetIdle();}
  function setCinema(value,{silent=false}={}){cinema=value;document.body.classList.toggle('cinema',value);document.body.classList.remove('idle');if(!value){document.body.classList.remove('transport-tucked');$('transportPeek').hidden=true;stopTransportTimer();}$('tvButton').setAttribute('aria-pressed',String(value));$('enterTv').textContent=value?'Use standard layout':'Enter immersive layout';setTimeout(()=>{visual.resize();if(!silent&&$('scrim').hidden)$('playButton').focus();},60);resetIdle();}
  async function fullscreen(){try{if(document.fullscreenElement){await document.exitFullscreen();return;}const fn=document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen;if(fn)await fn.call(document.documentElement);else toast('Full screen is not available here. TV mode still gives you an uncluttered view.');}catch(_){toast('This browser blocked full screen. TV mode still works.');}}
- let reseedBusy=false;
- async function randomView(){if(reseedBusy)return;const nextSeed=Math.floor(Math.random()*9999)+1,stage=$('stage');if(motionReduced()){change({seed:nextSeed});return;}reseedBusy=true;$('newScene').disabled=true;$('quickNewView').disabled=true;stage.classList.add('is-reseeding');await new Promise(resolve=>setTimeout(resolve,300));change({seed:nextSeed});await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));stage.classList.remove('is-reseeding');await new Promise(resolve=>setTimeout(resolve,460));$('newScene').disabled=false;$('quickNewView').disabled=false;reseedBusy=false;}
+ let sceneFade=null;
+ function revealScene(){
+  sceneFade?.cancel();
+  sceneFade=null;
+  const shade=$('sceneShade');
+  if(!motionReduced()&&shade.animate){
+   sceneFade=shade.animate([{opacity:.64},{opacity:0}],{duration:240,easing:'ease-out'});
+  }
+ }
+ function randomView(){
+  change({seed:(state.seed+Math.floor(Math.random()*9998))%9999+1});
+ }
+
  function renderSaved(){const root=$('savedMixes');root.replaceChildren();if(!saved.length){const p=document.createElement('p');p.className='empty-copy';p.textContent='Your favorite spaces will live here.';root.appendChild(p);return;}for(const mix of saved){const row=document.createElement('div');row.className='saved-mix';const load=button('','load');const title=document.createElement('span');title.textContent=mix.name;const meta=document.createElement('small');const s=mix.settings;meta.textContent=`${UT_THEMES[s.theme].name} · ${s.beats?fmtHz(s.hz)+' Hz':'No beats'} · ${s.route==='headphones'?'Headphones':'Speakers'}`;load.append(title,meta);load.onclick=()=>{const settings={...mix.settings,master:state.master,route:state.route,keepAwake:state.keepAwake};change(settings,`Loaded “${mix.name}”. Volume and playback device kept.`);revealHero();};const del=button('','ghost icon-only');del.innerHTML=icon('trash');del.setAttribute('aria-label','Delete saved mix '+mix.name);del.onclick=()=>{saved=saved.filter(x=>x.id!==mix.id);persist();renderSaved();toast('Mix removed.');};row.append(load,del);root.appendChild(row);}}
  function saveMix(){const name=$('mixName').value.trim()||`${PRESETS[state.preset].label} · ${UT_THEMES[state.theme].name}`;if(saved.length>=12){toast('You have 12 saved mixes. Remove one before saving another.');return;}saved.unshift({id:String(Date.now()),name:name.slice(0,48),settings:{...state}});$('mixName').value='';persist();renderSaved();toast('Mix saved on this device.');}
  function renderHistory(){const root=$('sessionHistory');root.replaceChildren();if(!history.length){const p=document.createElement('p');p.className='empty-copy';p.textContent='Finish a session of at least 20 seconds to add it here.';root.appendChild(p);return;}for(const item of history.slice(0,8)){const row=document.createElement('div');row.className='history-item';const title=document.createElement('div');title.className='history-title';const name=document.createElement('span');name.textContent=`${PRESETS[item.preset].label} · ${Math.max(1,Math.round(item.seconds/60))} min`;const date=document.createElement('small');date.textContent=new Date(item.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});title.append(name,date);const meta=document.createElement('small');meta.textContent=`${item.beats?fmtHz(item.hz)+' Hz':'Ambient only'} · ${item.route==='headphones'?'Headphones':'Speakers'}${item.mixed?' · Settings changed':''}`;row.append(title,meta);const ratings=document.createElement('div');ratings.className='history-rating';for(const[value,label]of [['helped','Helped me'],['neutral','Neutral'],['notforme','Not for me']]){const b=button(label,'choice');b.setAttribute('aria-pressed',String(item.rating===value));b.setAttribute('aria-label',label+' for '+name.textContent+' on '+date.textContent);b.onclick=()=>{item.rating=item.rating===value?null:value;persist();renderHistory();};ratings.appendChild(b);}row.appendChild(ratings);root.appendChild(row);}}
@@ -222,20 +250,32 @@
  window.visualViewport?.addEventListener('resize',updateDockLayout);
  window.visualViewport?.addEventListener('scroll',updateDockLayout);
  function dockPickerOpen(){return Object.values(dockPickers).some(([id])=>!$(id).hidden);}
- function closeDockPickers({linger=true,restoreFocus=false}={}){const trigger=Object.values(dockPickers).find(([id])=>!$(id).hidden)?.[1];for(const [id,buttonId] of Object.values(dockPickers)){const root=$(id);root.hidden=true;$(buttonId).setAttribute('aria-expanded','false');}if(restoreFocus&&trigger)$('settingsButton').focus();if(linger&&playing){scheduleTransportTuck(6500);resetIdle();}}
- function toggleDockPicker(type){
+ function closeDockPickers({linger=true,restoreFocus=false}={}){
+  const open=dockPickerOpen();
+  for(const [id,buttonId] of Object.values(dockPickers)){
+   const picker=$(id);
+   picker.toggleAttribute('data-dismiss',linger&&!picker.hidden);
+   picker.inert=true;
+   picker.hidden=true;
+   $(buttonId).setAttribute('aria-expanded','false');
+  }
+  if(restoreFocus&&open)$('settingsButton').focus();
+  if(linger&&playing){scheduleTransportTuck(6500);resetIdle();}
+ }
+ function toggleDockPicker(type,preferredFocus=null){
   const pair=dockPickers[type];
   if(!pair)return;
   revealTransport({temporary:false});
   const [id,buttonId]=pair,root=$(id),opening=root.hidden;
   closeDockPickers({linger:false});
   if(opening){
+   root.inert=false;
    root.hidden=false;
    $('settingsButton').setAttribute('aria-expanded','true');
    $(buttonId).setAttribute('aria-expanded','true');
    updateDockLayout();
    // Retain the page position while revealing the current choice in short pickers.
-   const selected=root.querySelector('button[aria-pressed=true]')||focusables(root).find(el=>!el.matches('.settings-back'));
+   const selected=preferredFocus||root.querySelector('button[aria-pressed=true]')||focusables(root).find(el=>!el.matches('.settings-back'));
    if(selected){
     selected.focus({preventScroll:true});
     const item=selected.getBoundingClientRect(),bounds=root.getBoundingClientRect();
@@ -250,8 +290,7 @@
  // Pointer and standard keyboard bindings; no hovering is required to expose actions.
  function backToSettings(){
   const child=Object.values(dockPickers).find(([id])=>!$(id).hidden);
-  toggleDockPicker('settings');
-  if(child)$(child[1]).focus({preventScroll:true});
+  toggleDockPicker('settings',child?$(child[1]):null);
  }
  $$('.settings-back').forEach(button=>button.onclick=backToSettings);
  $('settingsButton').onclick=()=>{
@@ -279,7 +318,7 @@
   if(key===' '&&(target===document.body||target===$('visual')||target===$('playButton'))){e.preventDefault();togglePlay();return;}if(key.toLowerCase()==='f'){e.preventDefault();if(!$('scrim').hidden)closePanel();setCinema(!cinema);}if(key.toLowerCase()==='m'){e.preventDefault();$('muteButton').click();}
  });
  document.addEventListener('visibilitychange',async()=>{if(!document.hidden){if(playing&&audio.ctx&&audio.ctx.state!=='running'){try{await audio.ctx.resume();}catch(_){}if(audio.ctx.state!=='running'){pauseSessionTimer();playing=false;audio.running=false;updatePlayback();revealHero();toast('Your browser paused audio. Tap Play to resume.');}}if(playing)acquireWake();}});
- setInterval(()=>{updateTimer();const remain=currentSessionTimer();if(playing&&remain!==null&&remain<=0&&!autoEnding)finishSession(true);},250);
+ setInterval(()=>{if(!playing||!state.timer)return;updateTimer();const remain=currentSessionTimer();if(playing&&remain!==null&&remain<=0&&!autoEnding)finishSession(true);},250);
  function updateConnection(){if(!navigator.onLine)$('connectionStatus').textContent='Offline · your quiet stays here';else $('connectionStatus').textContent='Music & sound, on your device';}window.addEventListener('online',updateConnection);window.addEventListener('offline',updateConnection);
  async function initPWA(){if(window.UNDERTONE_PREVIEW||location.protocol==='file:'||!window.isSecureContext||!('serviceWorker'in navigator)){$('offlineStatus').textContent='Preview mode. Audio and scenes work here. For installation and offline reloads, host the full PWA folder over HTTPS.';return;}try{const registration=await navigator.serviceWorker.register('./sw.js',{scope:'./'});await navigator.serviceWorker.ready;$('offlineStatus').textContent='Offline app cache is ready. Built-in scenes and generated audio need no connection. Music tracks are available offline after their first successful load.';if(registration.waiting)$('offlineStatus').textContent+=' Close other Undertone tabs and reopen to apply the newest version.';}catch(_){$('offlineStatus').textContent='Offline setup was not available. The app still works online; check that sw.js and the manifest are deployed beside index.html.';}}
  window.addEventListener('pagehide',()=>{try{localStorage.setItem(STORE,JSON.stringify({version:1,settings:state,saved,history}));}catch(_){}releaseWake();});
