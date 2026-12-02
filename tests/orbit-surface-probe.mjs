@@ -17,8 +17,8 @@ function referenceDepth(x, y) {
     const localY = y * c + depth * s, localZ = -y * s + depth * c;
     const theta = Math.atan2(localY, x);
     const a = 2 * theta - 0.7;
-    const sectionX = Math.hypot(x, localY) - 0.752 - 0.028 * Math.cos(a);
-    const sectionY = localZ - 0.052 * Math.sin(a);
+    const sectionX = Math.hypot(x, localY) - 0.752 - 0.045 * Math.cos(a);
+    const sectionY = localZ - 0.078 * Math.sin(a);
     if (Math.hypot(sectionX, sectionY) <= 0.234) return depth;
   }
   return null;

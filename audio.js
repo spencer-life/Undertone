@@ -23,13 +23,20 @@ class UndertoneAudio {
   this.limiter=c.createDynamicsCompressor();this.limiter.threshold.value=-8;this.limiter.knee.value=12;this.limiter.ratio.value=10;this.limiter.attack.value=.012;this.limiter.release.value=.38;
   this.highpass=c.createBiquadFilter();this.highpass.type='highpass';this.highpass.frequency.value=25;this.highpass.Q.value=.5;
   this.input.connect(this.highpass);this.highpass.connect(this.limiter);this.limiter.connect(this.session);this.session.connect(this.transport);this.transport.connect(this.master);this.master.connect(c.destination);
-  this.analyser=c.createAnalyser();this.analyser.fftSize=1024;this.analyser.smoothingTimeConstant=.45;this.analyser.minDecibels=-90;this.analyser.maxDecibels=-20;this.master.connect(this.analyser);this.meterData=new Float32Array(this.analyser.fftSize);this.meterFreq=new Uint8Array(this.analyser.frequencyBinCount||this.analyser.fftSize/2);
+  this.analyser=c.createAnalyser();this.analyser.fftSize=1024;this.master.connect(this.analyser);this.meterData=new Float32Array(this.analyser.fftSize);
   this.pad=this.gain();this.melody=this.gain();this.rain=this.gain();this.ocean=this.gain();this.noise=this.gain();
   this.musicFilter=c.createBiquadFilter();this.musicFilter.type='lowpass';this.musicFilter.frequency.value=950;this.musicFilter.Q.value=.45;
   this.pad.connect(this.musicFilter);this.musicFilter.connect(this.input);this.melody.connect(this.input);
   this.musicDelay=c.createDelay?c.createDelay(1):null;this.delayWet=this.gain(.11);this.delayPan=c.createStereoPanner?c.createStereoPanner():null;this.filterLfo=c.createOscillator();this.filterLfo.frequency.value=.023;this.filterDepth=this.gain(85);this.filterLfo.connect(this.filterDepth);this.filterDepth.connect(this.musicFilter.frequency);this.filterLfo.start();this.nodes.push(this.filterLfo);
   if(this.musicDelay){this.musicDelay.delayTime.value=.31;this.musicFilter.connect(this.musicDelay);this.melody.connect(this.musicDelay);if(this.delayPan){this.delayPan.pan.value=.22;this.musicDelay.connect(this.delayPan);this.delayPan.connect(this.delayWet);}else this.musicDelay.connect(this.delayWet);this.delayWet.connect(this.input);}
   this.reverb=c.createConvolver();this.reverb.buffer=this.impulse(4.2);this.wet=this.gain(.28);this.musicFilter.connect(this.reverb);this.melody.connect(this.reverb);this.reverb.connect(this.wet);this.wet.connect(this.input);
+  // Analyse the score at its authored level, independently of the beat and ambience.
+  // These are parallel taps: every audible connection above remains on its original bus.
+  this.scoreAnalyser=c.createAnalyser();
+  this.scoreAnalyser.fftSize=1024;this.scoreAnalyser.smoothingTimeConstant=.45;
+  this.scoreAnalyser.minDecibels=-90;this.scoreAnalyser.maxDecibels=-20;
+  this.scoreBins=new Uint8Array(this.scoreAnalyser.frequencyBinCount||this.scoreAnalyser.fftSize/2);
+  for(const bus of [this.musicFilter,this.melody,this.wet,this.delayWet])bus.connect(this.scoreAnalyser);
   this.rain.connect(this.input);this.ocean.connect(this.input);this.noise.connect(this.input);
   this.beatBus=this.gain();this.binaural=this.gain(0);this.speaker=this.gain(0);this.beatBus.connect(this.input);
   this.left=c.createOscillator();this.right=c.createOscillator();this.left.type=this.right.type='sine';
@@ -85,17 +92,13 @@ class UndertoneAudio {
  remaining(){return this.endAt===null?null:Math.max(0,this.endAt-this.ctx.currentTime);}
  level(){if(!this.analyser||!this.running)return 0;this.analyser.getFloatTimeDomainData(this.meterData);let sum=0;for(const x of this.meterData)sum+=x*x;return Math.sqrt(sum/this.meterData.length);}
  visualLevels(){
-  if(!this.analyser||!this.running)return{energy:0,bass:0,mid:0,high:0};
-  if(typeof this.analyser.getByteFrequencyData!=='function'){
-   const energy=clamp(this.level()*6,0,1);
-   return{energy,bass:energy,mid:energy*.75,high:energy*.45};
-  }
-  this.analyser.getByteFrequencyData(this.meterFreq);
-  const binHz=(this.ctx.sampleRate/2)/this.meterFreq.length;
+  if(!this.running||typeof this.scoreAnalyser?.getByteFrequencyData!=='function')return{energy:0,bass:0,mid:0,high:0};
+  this.scoreAnalyser.getByteFrequencyData(this.scoreBins);
+  const binHz=(this.ctx.sampleRate/2)/this.scoreBins.length;
   const band=(low,high)=>{
-   const start=Math.max(0,Math.floor(low/binHz)),end=Math.min(this.meterFreq.length-1,Math.ceil(high/binHz));
+   const start=Math.max(0,Math.floor(low/binHz)),end=Math.min(this.scoreBins.length-1,Math.ceil(high/binHz));
    let sum=0,count=0;
-   for(let i=start;i<=end;i++){sum+=this.meterFreq[i];count++;}
+   for(let i=start;i<=end;i++){sum+=this.scoreBins[i];count++;}
    return count?Math.pow(sum/(count*255),.72):0;
   };
   const bass=band(45,180),mid=band(180,2200),high=band(2200,9000);

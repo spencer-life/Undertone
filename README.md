@@ -87,9 +87,16 @@ file access, saved history, or external publication tools are exposed.
 
 ## Energy Orbit
 
-Energy Orbit traces a tilted torus around an open center. Fine magnetic field
-lines follow its surface, with a pale traveling highlight on the near rim and
-a cooler reflection along the inner edge. WebGPU is enabled by default on supported browsers. If adapter acquisition or rendering fails, the existing Canvas scene remains visible. Use `/?renderer=canvas` only to force the fallback for diagnostics.
+Energy Orbit layers an etched, slowly tilting ring over magnetic field lines
+that flow to the edges of the viewport. Bass swells expand the field, mids
+bend the winding, and higher notes catch the rim. WebGPU runs on supported
+browsers. The Canvas renderer carries the same composition when WebGPU is
+unavailable. Use `/?renderer=canvas` to check that path.
+
+All five scenes follow smoothed musical levels. The visual signal comes from
+the recorded track or the generated score. The binaural tones and speaker
+pulse stay out of the visual signal. Silent scenes continue their idle motion.
+Zero motion and the system reduced-motion preference keep the scene still.
 
 The checked-in vendor bundle needs no build to run. To edit the shader, use the
 [official project skill](.agents/skills/vgpu/SKILL.md), install the pinned tools

@@ -39,26 +39,55 @@ test('blackout and hidden document stop rendering work',()=>{
 });
 
 test('magnetic field drifts smoothly and reproduces identical geometry at the same time',()=>{
- const {visual}=visualHarness();
+ const {visual,scope}=visualHarness();
  const gradient={addColorStop(){}};
  const g={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},
-  beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){}};
+  beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},drawImage(){},setTransform(){},clearRect(){}};
+ scope.document.createElement=()=>({getContext:()=>g});
  function sample(t){
   visual.orbit(g,1000,600,t,['#000000','#222222','#555555','#999999','#ffffff'],1);
   return Array.from(visual.orbitMesh.points);
  }
- const start=sample(0),later=sample(5);
+ const start=sample(0),next=sample(1/30),later=sample(5);
  assert.deepEqual(sample(0),start);
  const largest=Math.max(...later.map((v,i)=>Math.abs(v-start[i])));
- assert.ok(largest>4&&largest<30,'the surface should drift a few pixels without tumbling');
+ const perFrame=Math.max(...next.map((v,i)=>Math.abs(v-start[i])));
+ assert.ok(largest>18,'precession must visibly change the silhouette over a sustained phrase');
+ assert.ok(perFrame>0&&perFrame<2,'adjacent frames must stay continuous');
+});
+
+test('Canvas Orbit reaches the frame edges and separates bass, mids and treble',()=>{
+ const {visual,scope}=visualHarness(),gradient=()=>({addColorStop(){}});
+ let field=false,minX,minY,maxX,maxY,fineInk;
+ function vertex(x,y){
+  if(!field)return;
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+ }
+ const g={createLinearGradient:gradient,createRadialGradient:gradient,fillRect(){},beginPath(){},fill(){},closePath(){},
+  translate(){field=true;},rotate(){field=false;},lineTo:vertex,moveTo:vertex,
+  drawImage(){},setTransform(){},clearRect(){},stroke(){if(this.strokeStyle===visual.orbitMesh.etch)fineInk.push(this.globalAlpha);}};
+ scope.document.createElement=()=>({getContext:()=>g});
+ function draw(w,h,bass=0,mid=0,high=0){
+  minX=minY=Infinity;maxX=maxY=-Infinity;fineInk=[];
+  Object.assign(visual.audioState,{bass,mid,high});visual.orbit(g,w,h,2,['#000000','#222222','#555555','#999999','#ffffff'],1);
+  assert(minX<-.5*w&&maxX>.5*w&&minY<-.43*h&&maxY>.57*h,'the flowing field should extend beyond all four viewport edges');
+  return {surface:Array.from(visual.orbitMesh.points),etches:Array.from(visual.orbitMesh.etches),ink:fineInk.slice()};
+ }
+ draw(1280,720);
+ const silent=draw(390,650);
+ assert.notDeepEqual(draw(390,650,.8).surface,silent.surface,'bass opens the orbit');
+ assert.notDeepEqual(draw(390,650,0,.8).etches,silent.etches,'mids move the windings');
+ assert.notDeepEqual(draw(390,650,0,0,.8).ink,silent.ink,'treble catches the fine strands');
+ assert.deepEqual(draw(390,650),silent,'silent redraws remain repeatable after music');
 });
 
 test('Canvas Orbit reuses static geometry and palette while framing phones with fewer vertices',()=>{
- const {visual}=visualHarness();
+ const {visual,scope}=visualHarness();
  let vertices=0;
  const gradient={addColorStop(){}};
  const g={createLinearGradient:()=>gradient,closePath(){},fill(){},createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},beginPath(){},
-  lineTo(){vertices++;},moveTo(){vertices++;},stroke(){},save(){},restore(){},ellipse(){}};
+  lineTo(){vertices++;},moveTo(){vertices++;},stroke(){},save(){},restore(){},ellipse(){},drawImage(){},setTransform(){},clearRect(){}};
+ scope.document.createElement=()=>({getContext:()=>g});
  function draw(w,t,palette){
   vertices=0;visual.canvasFrame.palette={orbitAccents:palette};
   visual.orbit(g,w,844,t,palette,1);return vertices;

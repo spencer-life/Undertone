@@ -113,6 +113,9 @@ test('pause, resume, timer, stop, and destroy preserve transport state',async()=
   const audio=new UndertoneAudio();
   try{
     await audio.init(settings);assert.equal(audio.textureMode,'fallback');assert.deepEqual(Object.keys(UT_SCORES),['velvet','horizon','nocturne']);assert(audio.voices.some(voice=>voice.kind==='bell'),'melody events were not rendered ahead while muted');
+    for(const music of [audio.musicFilter,audio.melody,audio.wet,audio.delayWet])assert(music.outputs.includes(audio.scoreAnalyser));
+    for(const other of [audio.beatBus,audio.noise,audio.ocean,audio.rain,audio.master])assert(!other.outputs.includes(audio.scoreAnalyser));
+    assert(!audio.scoreAnalyser.outputs?.length,'analysis must never double the audible mix');
     await audio.testChannel('right');
     assert.deepEqual(audio.ctx.lastMerger.outputs,[audio.master],'ear test must follow master volume while transport is paused');
     assert(audio.transport.outputs.includes(audio.master));

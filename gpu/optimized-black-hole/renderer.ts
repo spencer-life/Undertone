@@ -12,12 +12,13 @@ type Api = typeof import('vgpu');
 type Options = { onFailure?: (error: Error) => void };
 type Parameters = { width?: number; height?: number; time?: number; seed?: number;
   motion?: number; brightness?: number; energy?: number; reducedMotion?: boolean;
+  audio?: { bass?: number; mid?: number; high?: number; pulse?: number };
   eco?: boolean; palette?: string[] };
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, Number(value) || 0));
 
 export function createBlackHoleRenderer(canvas: HTMLCanvasElement, { onFailure }: Options = {}) {
   const settings = defaultHeroSettings();
-  const baseDiskBrightness = settings.disk.brightness;
+  const baseDisk = { ...settings.disk };
   const baseStars = settings.stars.brightness;
   let api: Api | undefined, gpu: Gpu | undefined, surface: Surface | undefined;
   let effects: Effects | undefined, targets: Targets | undefined;
@@ -114,7 +115,17 @@ export function createBlackHoleRenderer(canvas: HTMLCanvasElement, { onFailure }
         }
       }
       const brightness = clamp(parameters.brightness ?? 100, 10, 100) / 100;
-      settings.disk.brightness = baseDiskBrightness * brightness * (1 + energy * 0.1);
+      // Spectral envelopes shade the cached geometry. Change the spiral pitch and
+      // its contrast, never a time multiplier (which would jump late in a session).
+      const bands = still ? undefined : parameters.audio;
+      const bass = clamp(bands?.bass ?? 0, 0, 1);
+      const mid = clamp(bands?.mid ?? 0, 0, 1);
+      const high = clamp(bands?.high ?? 0, 0, 1);
+      const accent = clamp(bands?.pulse ?? 0, 0, 1);
+      settings.disk.spare1 = baseDisk.spare1 + bass * 0.12 + accent * 0.035; // Spiral pitch
+      settings.disk.cloudStrength = baseDisk.cloudStrength + mid * 0.16;
+      settings.disk.doppler = baseDisk.doppler + high * 0.15;
+      settings.disk.brightness = baseDisk.brightness * brightness * (1 + energy * 0.1);
       settings.stars.brightness = baseStars * brightness;
       if (forceBake) setBakeUniforms(effects, targets, settings);
       if (postDirty) { setPostUniforms(effects, targets, settings); postDirty = false; }

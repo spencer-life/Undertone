@@ -22,7 +22,7 @@ async function render(patch,duration=32,track=null){
  // output device for a real OfflineAudioContext; keep every production node.
  ctx.resume=()=>Promise.resolve();window.AudioContext=function(){return ctx;};
  const engine=new UndertoneAudio();let player=null;
- try{await engine.init({...settings,musicSource:track?'library':'generated',...patch});clearInterval(engine.scheduler);if(track){player=new UndertoneTrackPlayer(ctx,engine.limiter);player.setVolume(patch.music??70);await player.load(track);await player.play();}engine.running=true;engine.transport.gain.cancelScheduledValues(0);engine.transport.gain.setValueAtTime(1,0);const mode=engine.textureMode;const buffer=await ctx.startRendering();return {buffer,mode};}
+ try{await engine.init({...settings,musicSource:track?'library':'generated',...patch});clearInterval(engine.scheduler);if(track){player=new UndertoneTrackPlayer(ctx,engine.limiter);player.setVolume(patch.music??70);await player.load(track);await player.play();}engine.running=true;engine.transport.gain.cancelScheduledValues(0);engine.transport.gain.setValueAtTime(1,0);const mode=engine.textureMode;const buffer=await ctx.startRendering();return {buffer,mode,musicLevels:track?player.visualLevels():engine.visualLevels()};}
  finally{window.AudioContext=Native;if(player)await player.destroy();clearInterval(engine.scheduler);engine.nodes.forEach(n=>{try{n.disconnect();}catch{}});}
 }
 document.getElementById('run').onclick=async()=>{
@@ -30,7 +30,7 @@ document.getElementById('run').onclick=async()=>{
  const log=line=>{lines.push(line);result.textContent=lines.join('\n');};
  try{
   for(const [label,patch] of [['Focus defaults',{}],['All layers at maximum',{master:100,pad:100,melody:100,rain:100,ocean:100,noise:100,beatVolume:100}]]){
-   const {buffer,mode}=await render(patch);assert(mode==='worklet','Expected AudioWorklet, got '+mode);
+   const {buffer,mode,musicLevels}=await render(patch);assert(musicLevels.energy>.01,label+" did not reach the music analyser");assert(mode==='worklet','Expected AudioWorklet, got '+mode);
    const left=buffer.getChannelData(0),right=buffer.getChannelData(1),s=stats(left,48000*6);
    assert(s.peak<.95,label+' clips');assert(s.rms>.0005,label+' is inaudible');
    let min=Infinity,max=0;for(let sec=6;sec<31;sec++){const rms=stats(left,sec*48000,(sec+1)*48000).rms;min=Math.min(min,rms);max=Math.max(max,rms);}
@@ -46,7 +46,8 @@ document.getElementById('run').onclick=async()=>{
   // Four seconds contain whole cycles for every quarter-Hz carrier pair below.
   // This keeps the projection of one isolated tone onto the other near zero.
   for(const [carrier,hz] of [[250,10],[250,6],[250,16],[80,1],[600,39.5],[340,40]]){
-   const {buffer}=await render({...quiet,master:35,beatVolume:14,carrier,hz},5);
+   const {buffer,musicLevels}=await render({...quiet,master:35,beatVolume:14,carrier,hz},5);
+   assert(musicLevels.energy===0,'Beat-only audio entered the music visualiser');
    const measured=[],leakage=[];
    for(const channel of [0,1]){
     const samples=buffer.getChannelData(channel),rate=buffer.sampleRate;
@@ -72,7 +73,8 @@ document.getElementById('run').onclick=async()=>{
   assert(at(sl,340,48000)>.01&&at(sl,300,48000)>.001&&at(sl,380,48000)>.001,'Speaker AM carrier or sidebands absent');
   log('PASS speaker mode: identical channels, 340 Hz carrier and ±40 Hz modulation sidebands');
   for(const track of Object.values(UT_TRACKS)){
-   const {buffer,mode}=await render({master:100,music:100,beatVolume:100,rain:100,ocean:100,noise:100},40,track);
+   const {buffer,mode,musicLevels}=await render({master:100,music:100,beatVolume:100,rain:100,ocean:100,noise:100},40,track);
+   assert(musicLevels.energy>.01,track.title+' did not reach the music analyser');
    const left=buffer.getChannelData(0),right=buffer.getChannelData(1);
    const speakers=[left,right].map(samples=>stats(samples,48000*5));
    const s={peak:Math.max(...speakers.map(channel=>channel.peak)),rms:Math.min(...speakers.map(channel=>channel.rms))};

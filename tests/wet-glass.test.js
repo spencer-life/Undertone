@@ -18,3 +18,20 @@ test('wet glass reuses sprites and gradients; foreground rain moves deterministi
 test('wet glass preserves zero opacity and handles a tiny resized viewport',()=>{
  const h=harness();h.visual.wetGlass(h.g,8,8,2,h.palette,0);assert(h.paints.length>0);assert(h.paints.every(p=>p.alpha===0));
 });
+test('at a fixed time chords lift reflected lamps and high notes brighten moving beads',()=>{
+ const h=harness(),v=h.visual;
+ function sample(mid,high){
+  h.paints.length=0;
+  Object.assign(v.audioState,{mid,high});
+  v.wetGlass(h.g,390,650,3,h.palette,1);
+  return {
+   lamp:h.paints.find(p=>p.image===v.rainReflection),
+   bead:h.paints.find(p=>p.image===v.bead),
+   plate:h.paints.find(p=>p.image===v.glassPlate)
+  };
+ }
+ const quiet=sample(0,0),chord=sample(.65,0),note=sample(0,.60);
+ assert(chord.lamp.alpha>quiet.lamp.alpha&&chord.lamp.args[3]>quiet.lamp.args[3]);
+ assert(note.bead.alpha>quiet.bead.alpha);
+ assert.deepEqual(note.plate,quiet.plate);
+});

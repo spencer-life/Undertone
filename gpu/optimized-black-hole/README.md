@@ -22,6 +22,8 @@ output. Our composite maps luminous material to the selected Undertone palette
 while preserving zero-light black pixels. Graphite is multicolored; other palettes
 retain their established character. Disk speed is 1.05 (stock 0.75), and cloud speed
 is 0.52 (stock 0.30), additionally driven by Undertone's shared motion clock.
+The smoothed music bands shape the spiral pitch, cloud contrast and forward rim
+in the per-frame shading pass. Audio changes reuse the baked geometry.
 
 `renderer.ts` adapts ownership to the existing app: no second RAF, timer or audio
 loop. `visuals.js` supplies viewport, time, seed, motion, brightness and palette.
