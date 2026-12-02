@@ -3,7 +3,7 @@
 (function(){
  const $=id=>document.getElementById(id),$$=q=>Array.from(document.querySelectorAll(q));
  const STORE='undertone.v1';
- const DEFAULTS={musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:0,seed:604};
+ const DEFAULTS={bassLevel:0,musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:0,seed:604};
  const PRESETS={
  focus:{title:'Make room for one thing.',description:'An open soundscape for your next stretch of work.',label:'Focus',hz:40,carrier:340,beats:true,beatVolume:14,pad:76,melody:20,rain:0,ocean:0,noise:8,noiseType:'white'},
  soft:{title:'Find your easy focus.',description:'A little less noise. A little more room to think.',label:'Relaxed focus',hz:10,carrier:250,beats:true,beatVolume:14,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown'},
@@ -21,7 +21,7 @@
  }
  function listeningModeReadout(settings){return listeningModeLabel(settings)+' · '+(settings.beats?fmtHz(settings.hz)+' Hz':'Beat layer off');}
  const SCENES={tides:'Living contours',dunes:'Silk drift',orbit:'Energy orbit',horizon:'Event horizon',rain:'Wet glass'};
- const NUMBERS={music:[0,100],hz:[1,40],carrier:[80,600],beatVolume:[0,100],master:[0,100],pad:[0,100],melody:[0,100],rain:[0,100],ocean:[0,100],noise:[0,100],motion:[0,100],brightness:[10,100],timer:[0,180],seed:[1,9999]};
+ const NUMBERS={bassLevel:[0,100],music:[0,100],hz:[1,40],carrier:[80,600],beatVolume:[0,100],master:[0,100],pad:[0,100],melody:[0,100],rain:[0,100],ocean:[0,100],noise:[0,100],motion:[0,100],brightness:[10,100],timer:[0,180],seed:[1,9999]};
  const ENUMS={musicSource:['library','generated'],track:Object.keys(UT_TRACKS),preset:Object.keys(PRESETS),route:['speakers','headphones'],noiseType:['brown','pink','white'],score:Object.keys(UT_SCORES),theme:Object.keys(UT_THEMES),scene:Object.keys(SCENES)};
  const BOOLS=['autoMix','beats','eco','breathing','keepAwake','blackout'];
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -241,7 +241,7 @@
   $('headphoneChecks').hidden=state.route!=='headphones';$('routeNote').innerHTML=state.route==='speakers'?'Speaker mode gently varies a tone’s loudness. It is <strong>not binaural</strong>, and binaural study results do not automatically apply to it.':'Each ear gets a separate tone. Their difference is the binaural beat. Headphones must preserve <strong>left / right separation</strong>.';
   $('frequencyEvidence').textContent=state.beats
     ? `Beat layer on at ${beatFrequency}.` : 'Beat layer off. Enable it in Sound.';
-  for(const el of $$('[data-setting]')){const key=el.dataset.setting;el.value=state[key];el.setAttribute('aria-valuetext',state[key]+' percent');if($(key+'Out'))$(key+'Out').textContent=state[key]+'%';}
+  for(const el of $$('[data-setting]')){const key=el.dataset.setting;el.value=state[key];const off=key==='bassLevel'&&state[key]===0;el.setAttribute('aria-valuetext',off?'Off':state[key]+' percent');if($(key+'Out'))$(key+'Out').textContent=off?'Off':state[key]+'%';}
   for(const id of ['masterVolume','masterPanel']){$(id).value=state.master;$(id).setAttribute('aria-valuetext',state.master+' percent');}$('masterPanelOut').textContent=state.master+'%';$('masterVolumeOut').textContent=state.master+'%';$('volumeIcon').setAttribute('href',state.master===0?'#i-mute':'#i-volume');$('muteButton').setAttribute('aria-label',state.master===0?'Unmute audio':'Mute audio');
   $('noiseType').value=state.noiseType;
   const recorded=state.musicSource==='library',track=UT_TRACKS[state.track];
