@@ -10,11 +10,11 @@ const changes = source.slice(source.indexOf(' function change('), source.indexOf
 const savedMix = source.slice(source.indexOf(' function settingsForSavedMix('), source.indexOf(' function renderSaved('));
 function launch(saved) {
  const scope = {
-  saved, UT_TRACKS:{}, UT_SCORES:{velvet:{}}, UT_THEMES:{mono:{}}, audio:{ready:false}, trackPlayer:null,
+  saved, readStored:()=>({}),pendingPreset:false, UT_TRACKS:{}, UT_SCORES:{velvet:{}}, UT_THEMES:{mono:{}}, audio:{ready:false}, trackPlayer:null,
   sessionStart:null, playing:false, visual:{invalidate(){}}, sync(){}, persist(){},
   acquireWake(){}, releaseWake(){}, effectiveAudioSettings(){}, announce(){}, revealHero(){},
  };
- vm.runInNewContext(settings + 'var state=cleanSettings(saved);' + changes + savedMix, scope);
+ vm.runInNewContext(settings + 'var state=cleanSettings(saved),lastSettings=state;' + changes + savedMix, scope);
  return scope;
 }
 const display = state => [state.timer, state.brightness, state.blackout, state.keepAwake];

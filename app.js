@@ -25,6 +25,7 @@
  const ENUMS={musicSource:['library','generated'],track:Object.keys(UT_TRACKS),preset:Object.keys(PRESETS),route:['speakers','headphones'],noiseType:['brown','pink','white'],score:Object.keys(UT_SCORES),theme:Object.keys(UT_THEMES),scene:Object.keys(SCENES)};
  const BOOLS=['autoMix','beats','eco','breathing','keepAwake','blackout'];
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+ const PRESET_FIELDS=['hz','carrier','beats','beatVolume','pad','melody','rain','ocean','noise','noiseType'];
  const BEDTIME_DEFAULTS={timer:30,brightness:20,blackout:false,keepAwake:false};
  function bedtimeSettings(input,defaults){
   const result={...defaults};
@@ -35,6 +36,17 @@
    }else if(Number.isFinite(value))result[key]=clamp(value,...NUMBERS[key]);
   }
   return result;
+ }
+ // The active timer and display controls represent different preferences in
+ // each mode. Compare daytime with daytime and bedtime with bedtime across tabs.
+ function mergePreferences(previous,local,latest,windDown){
+  const previousDay=previous.beforeWindDown||previous,localDay=local.beforeWindDown||local;
+  const latestDay=latest.beforeWindDown||latest,daytime={},bedtime={};
+  for(const key of Object.keys(BEDTIME_DEFAULTS)){
+   daytime[key]=localDay[key]===previousDay[key]?latestDay[key]:localDay[key];
+   bedtime[key]=local.bedtime[key]===previous.bedtime[key]?latest.bedtime[key]:local.bedtime[key];
+  }
+  return {...(windDown?bedtime:daytime),beforeWindDown:windDown?daytime:null,bedtime};
  }
  const cleanSettings=obj=>{const s={...DEFAULTS,bedtime:bedtimeSettings(obj?.bedtime,BEDTIME_DEFAULTS),beforeWindDown:null};if(!obj||typeof obj!=='object'||Array.isArray(obj))return s;if(!Object.prototype.hasOwnProperty.call(obj,'musicSource')&&!Object.prototype.hasOwnProperty.call(obj,'score'))s.musicSource='library';for(const [k,[min,max]]of Object.entries(NUMBERS)){if(typeof obj[k]==='number'&&Number.isFinite(obj[k]))s[k]=clamp(obj[k],min,max);}for(const[k,v]of Object.entries(ENUMS))if(v.includes(obj[k]))s[k]=obj[k];for(const k of BOOLS)if(typeof obj[k]==='boolean')s[k]=obj[k];s.hz=Math.round(s.hz*2)/2;s.carrier=Math.round(s.carrier);s.seed=Math.round(s.seed);
   if(obj.beforeWindDown&&typeof obj.beforeWindDown==='object'&&!Array.isArray(obj.beforeWindDown))s.beforeWindDown=bedtimeSettings(obj.beforeWindDown,bedtimeSettings(DEFAULTS,BEDTIME_DEFAULTS));
@@ -71,6 +83,7 @@
  let lastSettings={...state},lastSaved=saved.map(item=>({...item})),lastHistory=history.map(item=>({...item}));
  let shared=false;try{if(location.hash.startsWith('#mix=')){const raw=location.hash.slice(5);if(raw.length>20000)throw new Error('Oversized link');state=settingsFromSharedMix(JSON.parse(decodeURIComponent(raw)),state);shared=true;}}catch(_){setTimeout(()=>toast('That mix link could not be read. Your saved settings were kept.'),300);}
  let playing=false,busy=false,sessionStart=null,sessionSnapshot=null,sessionMixed=false,sessionTimerRemaining=null,sessionTimerDeadline=null,breathFrame=null,breathEpoch=null,breathDirection=null,cinema=true,idleTimer=null,wakeLock=null,wakePending=false,installPrompt=null,prevFocus=null,tab='tune',muted=false,lastMaster=state.master||35,toastTimeout=null,heroTimer=null,autoEnding=false,saveTimeout=null;
+ let pendingPreset=shared;
  const audio=new UndertoneAudio();audio.liveSettings=state;
  let trackPlayer=null,audioReady=null,musicRequest=0,autoMixRevision=0,musicLoading=false,musicMessage='Ready to load when you press Play.';
  const effectiveAudioSettings=()=>({...state,musicSource:state.musicSource==='library'&&trackPlayer?.currentTrack?'library':'generated'});
@@ -145,14 +158,18 @@
   clearTimeout(saveTimeout);saveTimeout=null;
   try{
    const latest=readStored(),settings=latest.settings?cleanSettings(latest.settings):{...state};
-   for(const key of Object.keys(state))if(key==='bedtime'){
-    for(const field of Object.keys(state.bedtime))if(state.bedtime[field]!==lastSettings.bedtime[field])settings.bedtime[field]=state.bedtime[field];
-   }else if(JSON.stringify(state[key])!==JSON.stringify(lastSettings[key]))settings[key]=state[key];
+   const windDown=pendingPreset?!!state.beforeWindDown:!!settings.beforeWindDown;
+   const preferences=mergePreferences(lastSettings,state,settings,windDown);
+   for(const key of Object.keys(state)){
+    if(key in preferences)continue;
+    if(state[key]!==lastSettings[key]||(pendingPreset&&(key==='preset'||PRESET_FIELDS.includes(key))))settings[key]=state[key];
+   }
+   Object.assign(settings,preferences);
    const nextSaved=mergeEntries(lastSaved,saved,cleanMixes(latest.saved),12);
    const nextHistory=mergeEntries(lastHistory,history,cleanHistory(latest.history),40);
    localStorage.setItem(STORE,JSON.stringify({version:1,settings,saved:nextSaved,history:nextHistory}));
    const refreshed=saved!==nextSaved||history!==nextHistory;
-   saved=nextSaved;history=nextHistory;lastSettings={...state};rememberLists();storageAvailable=true;
+   saved=nextSaved;history=nextHistory;pendingPreset=false;lastSettings={...state};rememberLists();storageAvailable=true;
    if(refreshed){renderSaved();renderHistory();}
   }catch(_){if(storageAvailable)toast('Browser storage is unavailable. Use Export backup to keep your mixes.');storageAvailable=false;}
  }
@@ -249,7 +266,7 @@
   }
   updatePlayback();updateTimer();applyTheme();
  }
- function change(patch,notice){const previous={...state};state=cleanSettings({...state,...patch});
+ function change(patch,notice){if('preset' in patch)pendingPreset=true;const previous={...state};state=cleanSettings({...state,...patch});
   if(state.beforeWindDown)state.bedtime=bedtimeSettings(state,state.bedtime);
   if(previous.autoMix!==state.autoMix)autoMixRevision++;audio.liveSettings=effectiveAudioSettings();if(audio.ready)audio.apply(effectiveAudioSettings());trackPlayer?.setVolume(state.music);if(previous.autoMix!==state.autoMix||previous.musicSource!==state.musicSource)trackPlayer?.setAutoMix(Object.values(UT_TRACKS),state.autoMix&&state.musicSource==='library');let musicWork=Promise.resolve();
   if(previous.musicSource!==state.musicSource||previous.track!==state.track){
@@ -264,15 +281,14 @@
   return preset==='ambient'||preset==='focus'?preset:null;
  }
  function setListeningIntention(key){
-  if(key==='wind-down'){
-   const beforeWindDown=state.beforeWindDown||bedtimeSettings(state,BEDTIME_DEFAULTS);
-   setPreset('relax',{...state.bedtime,beforeWindDown});
-  }else if(key==='focus'||key==='ambient')setPreset(key);
+  if(key==='wind-down')setPreset('relax',true);
+  else if(key==='focus'||key==='ambient')setPreset(key);
  }
- function setPreset(key,overrides){
-  const p=PRESETS[key];
-  const patch={...state.beforeWindDown,beforeWindDown:null,...overrides,preset:key};
-  for(const k of ['hz','carrier','beats','beatVolume','pad','melody','rain','ocean','noise','noiseType'])patch[k]=p[k];
+ function setPreset(key,windDown=false){
+  const p=PRESETS[key],storedSettings=readStored().settings;
+  const latest=storedSettings?cleanSettings(storedSettings):state;
+  const patch={...mergePreferences(lastSettings,state,latest,windDown),preset:key};
+  for(const k of PRESET_FIELDS)patch[k]=p[k];
   change(patch);
   announce(`${listeningModeLabel(state)}. ${p.beats?p.hz+' hertz, '+(state.route==='headphones'?'binaural':'speaker pulse'):'Beat layer off'}.`);
   revealHero();
