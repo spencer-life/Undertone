@@ -7,13 +7,14 @@ const vm = require('node:vm');
 const source = fs.readFileSync(require.resolve('../app.js'), 'utf8');
 const settings = source.slice(source.indexOf(' const DEFAULTS='), source.indexOf(' function entryId('));
 const changes = source.slice(source.indexOf(' function change('), source.indexOf(' function updatePlayback('));
+const savedMix = source.slice(source.indexOf(' function settingsForSavedMix('), source.indexOf(' function renderSaved('));
 function launch(saved) {
  const scope = {
   saved, UT_TRACKS:{}, UT_SCORES:{velvet:{}}, UT_THEMES:{mono:{}}, audio:{ready:false}, trackPlayer:null,
   sessionStart:null, playing:false, visual:{invalidate(){}}, sync(){}, persist(){},
   acquireWake(){}, releaseWake(){}, effectiveAudioSettings(){}, announce(){}, revealHero(){},
  };
- vm.runInNewContext(settings + 'var state=cleanSettings(saved);' + changes, scope);
+ vm.runInNewContext(settings + 'var state=cleanSettings(saved);' + changes + savedMix, scope);
  return scope;
 }
 const display = state => [state.timer, state.brightness, state.blackout, state.keepAwake];
@@ -57,4 +58,47 @@ test('invalid bedtime preferences in a backup are bounded and use safe defaults'
  const tab = launch({bedtime:{timer:999,brightness:-1,blackout:1,keepAwake:'true'}});
  tab.setListeningIntention('wind-down');
  assert.deepEqual(display(tab.state),[180,10,false,false]);
+});
+
+test('loading a saved Wind down mix restores the listener’s own daytime setup on exit', () => {
+ const sourceTab=launch({brightness:40,timer:25,keepAwake:false});
+ sourceTab.setListeningIntention('wind-down');
+ sourceTab.change({timer:12,blackout:true});
+ const tab=launch({brightness:85,timer:45,master:24,route:'speakers'});
+ tab.change(tab.settingsForSavedMix(sourceTab.state));
+ assert.equal(tab.getListeningIntention(),'wind-down');
+ assert.deepEqual(display(tab.state),[12,20,true,false]);
+ assert.equal(tab.state.master,24);
+ assert.equal(tab.state.route,'speakers');
+ tab.setListeningIntention('focus');
+ assert.deepEqual(display(tab.state),[45,85,false,true]);
+});
+
+test('ordinary saved and shared mixes leave Wind down and restore the device wake choice', () => {
+ const tab=launch({timer:15,keepAwake:true});
+ const ordinary=launch({timer:5,keepAwake:false}).state;
+ for(const load of [()=>tab.settingsForSavedMix(ordinary),()=>tab.settingsFromSharedMix(ordinary,tab.state)]){
+  tab.setListeningIntention('wind-down');
+  assert.equal(tab.state.keepAwake,false);
+  tab.change(load());
+  assert.equal(tab.getListeningIntention(),null);
+  assert.equal(tab.state.timer,5);
+  assert.equal(tab.state.keepAwake,true);
+  assert.equal(tab.state.bedtime.keepAwake,false);
+ }
+});
+
+test('a shared Wind down mix retains its intention and uses the destination daytime baseline', () => {
+ const sender=launch({timer:5,brightness:41});
+ sender.setListeningIntention('wind-down');
+ sender.change({timer:19,blackout:true,keepAwake:true});
+ const mix=sender.shareableSettings(sender.state);
+ assert.equal(mix.beforeWindDown,undefined);
+ assert.equal(mix.bedtime,undefined);
+ const tab=launch({timer:90,brightness:70});
+ tab.change(tab.settingsFromSharedMix(mix,tab.state));
+ assert.equal(tab.getListeningIntention(),'wind-down');
+ assert.deepEqual(display(tab.state),[19,20,true,false]);
+ tab.setListeningIntention('ambient');
+ assert.deepEqual(display(tab.state),[90,70,false,true]);
 });

@@ -39,6 +39,22 @@
  const cleanSettings=obj=>{const s={...DEFAULTS,bedtime:bedtimeSettings(obj?.bedtime,BEDTIME_DEFAULTS),beforeWindDown:null};if(!obj||typeof obj!=='object'||Array.isArray(obj))return s;if(!Object.prototype.hasOwnProperty.call(obj,'musicSource')&&!Object.prototype.hasOwnProperty.call(obj,'score'))s.musicSource='library';for(const [k,[min,max]]of Object.entries(NUMBERS)){if(typeof obj[k]==='number'&&Number.isFinite(obj[k]))s[k]=clamp(obj[k],min,max);}for(const[k,v]of Object.entries(ENUMS))if(v.includes(obj[k]))s[k]=obj[k];for(const k of BOOLS)if(typeof obj[k]==='boolean')s[k]=obj[k];s.hz=Math.round(s.hz*2)/2;s.carrier=Math.round(s.carrier);s.seed=Math.round(s.seed);
   if(obj.beforeWindDown&&typeof obj.beforeWindDown==='object'&&!Array.isArray(obj.beforeWindDown))s.beforeWindDown=bedtimeSettings(obj.beforeWindDown,bedtimeSettings(DEFAULTS,BEDTIME_DEFAULTS));
   return s;};
+ function shareableSettings(settings){
+  const {bedtime,beforeWindDown,...mix}=settings;
+  return beforeWindDown?{...mix,windDown:true}:mix;
+ }
+ function settingsFromSharedMix(mix,current){
+  const incoming=cleanSettings(mix);
+  incoming.bedtime=current.bedtime;
+  if(mix?.windDown===true){
+   incoming.beforeWindDown=current.beforeWindDown||bedtimeSettings(current,BEDTIME_DEFAULTS);
+   incoming.keepAwake=current.bedtime.keepAwake;
+   incoming.bedtime=bedtimeSettings(incoming,current.bedtime);
+  }else if(current.beforeWindDown){
+   incoming.keepAwake=current.beforeWindDown.keepAwake;
+  }
+  return incoming;
+ }
  function entryId(){return globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);}
  // Older backups may omit IDs. Both tabs must recognize the same restored entry.
  function legacyId(item,index){
@@ -53,7 +69,7 @@
  let state=cleanSettings(stored.settings),saved=cleanMixes(stored.saved),history=cleanHistory(stored.history),storageAvailable=true;
  if(!stored.settings&&/SmartTV|Tizen|Web0S|WebOS|HbbTV|NetCast/i.test(navigator.userAgent))state.eco=true;
  let lastSettings={...state},lastSaved=saved.map(item=>({...item})),lastHistory=history.map(item=>({...item}));
- let shared=false;try{if(location.hash.startsWith('#mix=')){const raw=location.hash.slice(5);if(raw.length>20000)throw new Error('Oversized link');state=cleanSettings({...JSON.parse(decodeURIComponent(raw)),bedtime:state.bedtime,beforeWindDown:null});shared=true;}}catch(_){setTimeout(()=>toast('That mix link could not be read. Your saved settings were kept.'),300);}
+ let shared=false;try{if(location.hash.startsWith('#mix=')){const raw=location.hash.slice(5);if(raw.length>20000)throw new Error('Oversized link');state=settingsFromSharedMix(JSON.parse(decodeURIComponent(raw)),state);shared=true;}}catch(_){setTimeout(()=>toast('That mix link could not be read. Your saved settings were kept.'),300);}
  let playing=false,busy=false,sessionStart=null,sessionSnapshot=null,sessionMixed=false,sessionTimerRemaining=null,sessionTimerDeadline=null,breathFrame=null,breathEpoch=null,breathDirection=null,cinema=true,idleTimer=null,wakeLock=null,wakePending=false,installPrompt=null,prevFocus=null,tab='tune',muted=false,lastMaster=state.master||35,toastTimeout=null,heroTimer=null,autoEnding=false,saveTimeout=null;
  const audio=new UndertoneAudio();audio.liveSettings=state;
  let trackPlayer=null,audioReady=null,musicRequest=0,autoMixRevision=0,musicLoading=false,musicMessage='Ready to load when you press Play.';
@@ -254,7 +270,13 @@
   }else if(key==='focus'||key==='ambient')setPreset(key);
  }
  function setPreset(key,overrides){
-  const p=PRESETS[key],patch={...(state.beforeWindDown||{}),beforeWindDown:null,...overrides,preset:key};for(const k of ['hz','carrier','beats','beatVolume','pad','melody','rain','ocean','noise','noiseType'])patch[k]=p[k];change(patch);announce(`${p.label}. ${p.beats?p.hz+' hertz, '+(state.route==='headphones'?'binaural':'speaker pulse'):'Beat layer off'}.`);revealHero();}
+  const p=PRESETS[key];
+  const patch={...state.beforeWindDown,beforeWindDown:null,...overrides,preset:key};
+  for(const k of ['hz','carrier','beats','beatVolume','pad','melody','rain','ocean','noise','noiseType'])patch[k]=p[k];
+  change(patch);
+  announce(`${listeningModeLabel(state)}. ${p.beats?p.hz+' hertz, '+(state.route==='headphones'?'binaural':'speaker pulse'):'Beat layer off'}.`);
+  revealHero();
+ }
  function updatePlayback(){document.body.classList.toggle('playing',playing);if(!playing){document.body.classList.remove('idle','transport-tucked');$('transportPeek').hidden=true;stopTransportTimer();}$('playIcon').setAttribute('href',playing?'#i-pause':'#i-play');const starting=!playing&&$('playButton').disabled;$('playButtonLabel').textContent=starting?'Starting…':playing?'Pause':'Play';$('playButton').setAttribute('aria-label',starting?'Starting audio':playing?'Pause audio':sessionStart!==null?'Play: resume listening':'Play audio');$('playButton').title=playing?'Pause (Space)':'Play (Space)';if(navigator.mediaSession)try{navigator.mediaSession.playbackState=playing?'playing':'paused';}catch(_){}if(playing)scheduleTransportTuck();$('breathOverlay').hidden=!state.breathing||!playing||state.blackout;$('stageCenter').style.visibility=state.breathing&&playing&&!state.blackout?'hidden':'';syncBreathingGuide();}
  async function togglePlay(){
   if(busy||audio.testBusy)return;
@@ -464,11 +486,19 @@
   change({seed:(state.seed+Math.floor(Math.random()*9998))%9999+1});
  }
 
- function renderSaved(){const root=$('savedMixes');root.replaceChildren();if(!saved.length){const p=document.createElement('p');p.className='empty-copy';p.textContent='Your favorite spaces will live here.';root.appendChild(p);return;}for(const mix of saved){const row=document.createElement('div');row.className='saved-mix';const load=button('','load');const title=document.createElement('span');title.textContent=mix.name;const meta=document.createElement('small');const s=mix.settings;meta.textContent=`${UT_THEMES[s.theme].name} · ${s.beats?fmtHz(s.hz)+' Hz':'No beats'} · ${s.route==='headphones'?'Headphones':'Speakers'}`;load.append(title,meta);load.onclick=()=>{const settings={...mix.settings,bedtime:state.bedtime,beforeWindDown:null,master:state.master,route:state.route,keepAwake:state.keepAwake};change(settings,`Loaded “${mix.name}”. Volume and playback device kept.`);revealHero();};const del=button('','ghost icon-only');del.innerHTML=icon('trash');del.setAttribute('aria-label','Delete saved mix '+mix.name);del.onclick=()=>{saved=saved.filter(x=>x.id!==mix.id);persist();renderSaved();toast('Mix removed.');};row.append(load,del);root.appendChild(row);}}
+ function settingsForSavedMix(settings){
+  const daytime=state.beforeWindDown||bedtimeSettings(state,BEDTIME_DEFAULTS);
+  return {
+   ...settings,bedtime:state.bedtime,master:state.master,route:state.route,
+   beforeWindDown:settings.beforeWindDown?daytime:null,
+   keepAwake:settings.beforeWindDown?state.bedtime.keepAwake:daytime.keepAwake,
+  };
+ }
+ function renderSaved(){const root=$('savedMixes');root.replaceChildren();if(!saved.length){const p=document.createElement('p');p.className='empty-copy';p.textContent='Your favorite spaces will live here.';root.appendChild(p);return;}for(const mix of saved){const row=document.createElement('div');row.className='saved-mix';const load=button('','load');const title=document.createElement('span');title.textContent=mix.name;const meta=document.createElement('small');const s=mix.settings;meta.textContent=`${UT_THEMES[s.theme].name} · ${s.beats?fmtHz(s.hz)+' Hz':'No beats'} · ${s.route==='headphones'?'Headphones':'Speakers'}`;load.append(title,meta);load.onclick=()=>{change(settingsForSavedMix(mix.settings),`Loaded “${mix.name}”. Volume and playback device kept.`);revealHero();};const del=button('','ghost icon-only');del.innerHTML=icon('trash');del.setAttribute('aria-label','Delete saved mix '+mix.name);del.onclick=()=>{saved=saved.filter(x=>x.id!==mix.id);persist();renderSaved();toast('Mix removed.');};row.append(load,del);root.appendChild(row);}}
  function saveMix(){const name=$('mixName').value.trim()||`${listeningModeReadout(state)} · ${UT_THEMES[state.theme].name}`;if(saved.length>=12){toast('You have 12 saved mixes. Remove one before saving another.');return;}saved.unshift({id:entryId(),name:name.slice(0,48),settings:{...state}});$('mixName').value='';persist();renderSaved();toast('Mix saved on this device.');}
  function renderHistory(){const root=$('sessionHistory');root.replaceChildren();if(!history.length){const p=document.createElement('p');p.className='empty-copy';p.textContent='Finish a session of at least 20 seconds to add it here.';root.appendChild(p);return;}for(const item of history.slice(0,8)){const row=document.createElement('div');row.className='history-item';const title=document.createElement('div');title.className='history-title';const name=document.createElement('span');name.textContent=`${listeningModeLabel(item)} · ${Math.max(1,Math.round(item.seconds/60))} min`;const date=document.createElement('small');date.textContent=new Date(item.date).toLocaleDateString(undefined,{month:'short',day:'numeric'});title.append(name,date);const meta=document.createElement('small');meta.textContent=`${item.beats?fmtHz(item.hz)+' Hz':'Ambient only'} · ${item.route==='headphones'?'Headphones':'Speakers'}${item.mixed?' · Settings changed':''}`;row.append(title,meta);const ratings=document.createElement('div');ratings.className='history-rating';for(const[value,label]of [['helped','Helped me'],['neutral','Neutral'],['notforme','Not for me']]){const b=button(label,'choice');b.setAttribute('aria-pressed',String(item.rating===value));b.setAttribute('aria-label',label+' for '+name.textContent+' on '+date.textContent);b.onclick=()=>{item.rating=item.rating===value?null:value;persist();renderHistory();};ratings.appendChild(b);}row.appendChild(ratings);root.appendChild(row);}}
  function downloadable(filename,data,type){const blob=new Blob([data],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
- async function shareMix(){if(!/^https?:$/.test(location.protocol)){toast('Sharing needs a hosted URL. Export a backup while using the local preview.');return;}const url=location.origin+location.pathname+'#mix='+encodeURIComponent(JSON.stringify({...state,bedtime:undefined,beforeWindDown:undefined}));if(navigator.share)try{await navigator.share({title:'My Undertone mix',url});return;}catch(e){if(e.name==='AbortError')return;}try{await navigator.clipboard.writeText(url);toast('Mix link copied. Open it on your other device.');}catch(_){$('shareFallback').hidden=false;$('shareUrl').value=url;$('shareUrl').focus();$('shareUrl').select();}}
+ async function shareMix(){if(!/^https?:$/.test(location.protocol)){toast('Sharing needs a hosted URL. Export a backup while using the local preview.');return;}const url=location.origin+location.pathname+'#mix='+encodeURIComponent(JSON.stringify(shareableSettings(state)));if(navigator.share)try{await navigator.share({title:'My Undertone mix',url});return;}catch(e){if(e.name==='AbortError')return;}try{await navigator.clipboard.writeText(url);toast('Mix link copied. Open it on your other device.');}catch(_){$('shareFallback').hidden=false;$('shareUrl').value=url;$('shareUrl').focus();$('shareUrl').select();}}
  async function importBackup(file){if(!file)return;if(file.size>250000){toast('That backup is too large. Choose an Undertone JSON export.');return;}try{const data=JSON.parse(await file.text());if(data.version!==1||!data.settings||!Array.isArray(data.saved)||!Array.isArray(data.history))throw new Error('Invalid backup');const incoming=cleanMixes(data.saved);for(const mix of incoming)if(!saved.some(x=>x.id===mix.id))saved.push(mix);saved=saved.slice(0,12);for(const item of cleanHistory(data.history))if(!history.some(x=>x.id===item.id))history.push(item);history.sort((a,b)=>b.date-a.date);history=history.slice(0,40);const incomingState=cleanSettings(data.settings);change({...incomingState,bedtime:data.settings.bedtime?incomingState.bedtime:state.bedtime,master:state.master,route:state.route});renderSaved();renderHistory();toast('Backup imported. Existing mixes kept; device and volume unchanged.');}catch(_){toast('That file is not a valid Undertone backup. Nothing was imported.');}$('importFile').value='';}
  async function install(){if(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone){toast('Undertone is already running as an installed app.');return;}if(installPrompt){await installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return;}if($('scrim').hidden)openPanel('about');else activateTab('about',false,true);if(window.UNDERTONE_PREVIEW||!window.isSecureContext||location.protocol==='file:')toast('Install the full PWA from HTTPS hosting. A downloaded HTML preview cannot install itself.');else if(/iPad|iPhone|iPod/.test(navigator.userAgent))toast('In Safari: Share → Add to Home Screen → Add.');else toast('Use your browser’s Install app / Add to Home Screen menu. Availability varies by browser.');}
  const dockPickers={settings:['settingsPicker','settingsButton'],sound:['soundPicker','soundQuickButton'],scene:['scenePicker','sceneQuickButton'],timer:['timerPicker','timerButton']};

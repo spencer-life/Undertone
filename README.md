@@ -57,7 +57,7 @@ new music-forward balance.
 
 ## Listening
 
-Use the intention chooser above Play for **Focus**, **Wind down**, or **Ambient only**. New listeners start with **Relaxed focus** and **Velvet room**, a live composition that plays without a recording download. Selecting an intention keeps your soundtrack. After a manual beat change, **Custom** identifies settings that differ from the selected preset.
+Use the intention chooser above Play for **Focus**, **Wind down**, or **Ambient only**. New listeners start with **Relaxed focus** and **Velvet room**, a live composition that plays without a recording download. Selecting an intention keeps your soundtrack. Changing the beat frequency or switching the beat layer on or off shows **Custom** when the result differs from the selected preset.
 
 Wind down starts with a 30-minute fade-out timer, 20% scene brightness, and screen wake lock off. Adjust the timer, brightness, black screen, or keep-awake setting in **Settings → Sound → Bedtime setup**. Undertone remembers those choices for the next bedtime session and restores your previous screen and timer settings when you switch intentions.
 
