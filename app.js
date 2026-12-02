@@ -3,7 +3,7 @@
 (function(){
  const $=id=>document.getElementById(id),$$=q=>Array.from(document.querySelectorAll(q));
  const STORE='undertone.v1';
- const DEFAULTS={musicSource:'library',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:0,seed:604};
+ const DEFAULTS={musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:0,seed:604};
  const PRESETS={
  focus:{title:'Make room for one thing.',description:'An open soundscape for your next stretch of work.',label:'Focus',hz:40,carrier:340,beats:true,beatVolume:14,pad:76,melody:20,rain:0,ocean:0,noise:8,noiseType:'white'},
  soft:{title:'Find your easy focus.',description:'A little less noise. A little more room to think.',label:'Relaxed focus',hz:10,carrier:250,beats:true,beatVolume:14,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown'},
@@ -15,7 +15,7 @@
  const ENUMS={musicSource:['library','generated'],track:Object.keys(UT_TRACKS),preset:Object.keys(PRESETS),route:['speakers','headphones'],noiseType:['brown','pink','white'],score:Object.keys(UT_SCORES),theme:Object.keys(UT_THEMES),scene:Object.keys(SCENES)};
  const BOOLS=['autoMix','beats','eco','breathing','keepAwake','blackout'];
  const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
- const cleanSettings=obj=>{const s={...DEFAULTS};if(!obj||typeof obj!=='object'||Array.isArray(obj))return s;if(!Object.prototype.hasOwnProperty.call(obj,'musicSource')&&Object.prototype.hasOwnProperty.call(obj,'score'))s.musicSource='generated';for(const [k,[min,max]]of Object.entries(NUMBERS)){if(typeof obj[k]==='number'&&Number.isFinite(obj[k]))s[k]=clamp(obj[k],min,max);}for(const[k,v]of Object.entries(ENUMS))if(v.includes(obj[k]))s[k]=obj[k];for(const k of BOOLS)if(typeof obj[k]==='boolean')s[k]=obj[k];s.hz=Math.round(s.hz*2)/2;s.carrier=Math.round(s.carrier);s.seed=Math.round(s.seed);return s;};
+ const cleanSettings=obj=>{const s={...DEFAULTS};if(!obj||typeof obj!=='object'||Array.isArray(obj))return s;if(!Object.prototype.hasOwnProperty.call(obj,'musicSource')&&!Object.prototype.hasOwnProperty.call(obj,'score'))s.musicSource='library';for(const [k,[min,max]]of Object.entries(NUMBERS)){if(typeof obj[k]==='number'&&Number.isFinite(obj[k]))s[k]=clamp(obj[k],min,max);}for(const[k,v]of Object.entries(ENUMS))if(v.includes(obj[k]))s[k]=obj[k];for(const k of BOOLS)if(typeof obj[k]==='boolean')s[k]=obj[k];s.hz=Math.round(s.hz*2)/2;s.carrier=Math.round(s.carrier);s.seed=Math.round(s.seed);return s;};
  function entryId(){return globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);}
  // Older backups may omit IDs. Both tabs must recognize the same restored entry.
  function legacyId(item,index){
