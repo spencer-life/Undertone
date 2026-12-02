@@ -776,3 +776,51 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
 
 #transportDock:has(#dockTimer:not(:empty)){width:min(320px,calc(100% - 20px));grid-template-columns:minmax(72px,1fr) minmax(0,1.55fr)}
 #settingsButton:has(#dockTimer:not(:empty)){gap:5px}
+
+/* Keep the orbital silhouette clear and let the dock own playback. */
+.stage[data-artwork="orbit"] .stage-center {
+ top:auto;
+ bottom:100px;
+ left:50%;
+ transform:translateX(-50%);
+ display:grid;
+ justify-content:center;
+ align-items:baseline;
+ grid-template-columns:auto auto;
+ gap:4px 12px;
+ width:max-content;
+ max-width:100%;
+ min-width:0;
+}
+.cinema .stage[data-artwork="orbit"] .stage-center {
+ bottom:calc(var(--dock-clearance, 90px) + clamp(8px, 3vh, 36px));
+}
+.stage[data-artwork="orbit"] .large-number {
+ grid-column:1;grid-row:1;
+ margin:0;
+ font-size:clamp(26px,3vw,38px);
+}
+.stage[data-artwork="orbit"] .state-line {
+ grid-column:2;grid-row:1;
+ align-self:center;
+ border-left:1px solid #ffffff3b;
+ padding-left:12px;
+ letter-spacing:.02em;
+ text-transform:none;
+ font-size:14px;
+}
+.stage[data-artwork="orbit"] .freq-note {
+ grid-column:1/-1;
+ margin:0;
+ font-size:12px;
+}
+.stage[data-artwork="orbit"] .stage-start { display:none }
+@media (max-height:470px) and (min-aspect-ratio:3/2) {
+ .cinema .stage[data-artwork="orbit"] .stage-center {
+  left:max(14px,env(safe-area-inset-left));
+  bottom:max(18px,env(safe-area-inset-bottom));
+  transform:none;
+  padding:0;
+ }
+ .stage[data-artwork="orbit"] .freq-note { display:none }
+}

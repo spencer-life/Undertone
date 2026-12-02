@@ -13,6 +13,7 @@ const UT_THEMES={
 };
 // Original Canvas rendering, informed by the Figma scene board and React Bits'
 // layered motion / restrained lighting. No framework or graphics dependencies.
+const ORBIT_GRAPHITE=['#091222','#484278','#49abbe','#7edbcf','#defff0'];
 class UndertoneVisuals {
  constructor(canvas,getSettings,getAudio) {
   this.canvas=canvas; this.g=canvas.getContext('2d',{alpha:false});
@@ -355,53 +356,118 @@ class UndertoneVisuals {
   g.restore();g.globalAlpha=a;
  }
  orbit(g,w,h,t,p,a){
-  const theme=this.canvasFrame.palette||UT_THEMES.ocean,q=theme.orbitAccents||p;
-  const cx=w*.5,cy=h*.43,r=Math.min(w*.33,h*.32);
-  this.glow(g,cx,cy,r*1.65,q[2],.28);
-  // Dark core and luminous atmospheric limb give the orbit actual volume.
-  const sphere=g.createRadialGradient(cx-r*.22,cy-r*.3,r*.04,cx,cy,r);
-  sphere.addColorStop(0,this.rgba(q[2],.1));sphere.addColorStop(.65,this.rgba(q[1],.25));sphere.addColorStop(.92,this.rgba(q[3],.17));sphere.addColorStop(1,this.rgba(q[0],0));g.fillStyle=sphere;g.fillRect(cx-r,cy-r,r*2,r*2);
-  g.translate(cx,cy);g.rotate(-.4+t*.075);
-  // At phone sizes an arc needs fewer vertices to stay below a pixel of deviation.
-  // The angular basis and stroke colors are constant as the ribbons rotate.
-  const segments=w<650?96:180;
+  const theme=this.canvasFrame.palette||UT_THEMES.ocean;
+  const q=theme===UT_THEMES.mono?ORBIT_GRAPHITE:theme.orbitAccents||p;
+  const eco=this.settings().eco,segments=eco?56:w<650?88:128,lines=eco?14:w<650?19:26;
+  const key=[w,h,segments,lines,q.join('')].join(':');
   let mesh=this.orbitMesh;
-  if(!mesh||mesh.segments!==segments||mesh.palette!==q){
+  if(!mesh||mesh.key!==key){
    const basis=Array.from({length:segments+1},(_,i)=>{
-    const angle=i/segments*Math.PI*2;
-    return {cos:Math.cos(angle),sin:Math.sin(angle),
-     sin2:Math.sin(angle*2),cos2:Math.cos(angle*2),
-     sin3:Math.sin(angle*3),cos3:Math.cos(angle*3),
-     cos7:Math.cos(angle*7),sin7:Math.sin(angle*7)};
+    const theta=i/segments*2*Math.PI;
+    return {x:Math.cos(theta),y:Math.sin(theta),cos2:Math.cos(2*theta),sin2:Math.sin(2*theta),
+     cos3:Math.cos(3*theta),sin3:Math.sin(3*theta)};
    });
-   const colors=Array.from({length:68},(_,j)=>this.color(q,.28+.53*Math.sin(j/67*Math.PI)**2));
-   mesh=this.orbitMesh={basis,colors,segments,palette:q};
+   const section=Array.from({length:lines+2},(_,j)=>{
+    const angle=(j/(lines+1)-.5)*Math.PI;
+    return [Math.cos(angle),Math.sin(angle)];
+   });
+   const tracks=Array.from({length:lines*2},(_,j)=>{
+    const angle=j/lines*Math.PI;
+    return [Math.cos(angle),Math.sin(angle)];
+   });
+   mesh=this.orbitMesh={key,basis,section,tracks,etches:new Float32Array(lines*2*(segments+1)*3),points:new Float32Array((lines+2)*(segments+1)*2)};
   }
-  const {basis,colors}=mesh;
-  for(let j=0;j<68;j++){
-   const d=j/67,inclination=d*Math.PI+t*.18,phase=t*.32+d*4.5;
-   const sinPhase=Math.sin(phase),cosPhase=Math.cos(phase);
-   const radiusX=r*(.87+.17*Math.sin(d*3.14)),radiusY=r*Math.cos(inclination)*.85;
-   g.beginPath();
-   for(let i=0;i<=segments;i++){
-    const angle=basis[i];
-    const warp=1+.045*(angle.sin3*cosPhase+angle.cos3*sinPhase)
-     +.018*(angle.cos7*cosPhase+angle.sin7*sinPhase);
-    const x=angle.cos*radiusX*warp;
-    const y=angle.sin*radiusY+(angle.sin2*cosPhase+angle.cos2*sinPhase)*r*.035;
-    i?g.lineTo(x,y):g.moveTo(x,y);
+  const {basis,points}=mesh,stride=(segments+1)*2;
+  const r=Math.min(w*.41,h*.34),cx=w*.5,cy=h*.44;
+  const phase=t*.22,tilt=.66+.044*Math.sin(t*.14),depth=Math.sqrt(1-tilt*tilt);
+  const pulse=this.canvasFrame.audio?.pulse||0;
+  const sinPhase=Math.sin(phase),cosPhase=Math.cos(phase);
+  this.glow(g,cx-r*.34,cy-r*.20,r*1.4,q[2],.085);
+  g.translate(cx,cy);g.rotate(-.31+.075*Math.sin(t*.13));
+  // Each slice spans only the visible half of the tube. Its two endpoints are
+  // exactly the silhouette, keeping the etched lines tangent to the surface.
+  for(let i=0;i<=segments;i++){
+   const v=basis[i],length=Math.hypot(tilt,depth*v.y),nx=depth*v.y/length,nz=tilt/length;
+   const wave=v.sin2*cosPhase+v.cos2*sinPhase;
+   const ridge=v.cos3*cosPhase-v.sin3*sinPhase;
+   const axis=.752+.028*ridge,tube=.234*(1+.035*wave+.025*pulse);
+   for(let j=0;j<lines+2;j++){
+    const angle=mesh.section[j];
+    const radial=axis+tube*(nx*angle[0]-nz*angle[1]),z=tube*(nz*angle[0]+nx*angle[1]);
+    const k=j*stride+2*i;
+    points[k]=r*radial*v.x;
+    points[k+1]=r*(radial*v.y*tilt-z*depth+.04*wave);
    }
-   g.strokeStyle=colors[j];g.globalAlpha=a*(.06+.19*Math.pow(Math.sin(d*9+t*.12)*.5+.5,3));g.lineWidth=.7;g.stroke();
+   // Unlike screen-space outlines the windings continue around the back of
+   // the surface. Clip hidden spans against the local tube normal.
+   const winding=.60*wave+.18*ridge,cw=Math.cos(winding),sw=Math.sin(winding);
+   for(let j=0;j<lines*2;j++){
+    const angle=mesh.tracks[j],cb=angle[0]*cw-angle[1]*sw,sb=angle[1]*cw+angle[0]*sw;
+    const radial=axis+tube*cb,k=3*(j*(segments+1)+i);
+    mesh.etches[k]=r*radial*v.x;
+    mesh.etches[k+1]=r*(radial*v.y*tilt-tube*sb*depth+.04*wave);
+    mesh.etches[k+2]=cb*v.y*depth+sb*tilt;
+   }
   }
-  // A few close elliptical paths carry broad, softly graduated highlights.
-  for(let j=0;j<4;j++){
-   g.save();g.rotate(.25+j*.31+Math.sin(t*.12+j)*.16);
-   for(let k=0;k<80;k++){
-    const angle=k/80*Math.PI*2,head=t*(.32+j*.04)+j*1.8;
-    const light=Math.pow(Math.max(0,Math.cos(angle-head)),14);
-    g.beginPath();g.ellipse(0,0,r*(1.13+j*.025),r*(.39+j*.12),0,angle,angle+Math.PI*2/80+.003);
-    g.strokeStyle=q[3];g.globalAlpha=a*(.025+light*.38);g.lineWidth=.8+light*.65;g.stroke();
-   }g.restore();
+  function trace(row,from,to){
+   const step=from<to?1:-1;
+   for(let i=from;;i+=step){
+    const k=row*stride+2*i;
+    g.lineTo(points[k],points[k+1]);
+    if(i===to)break;
+   }
+  }
+  // Lighting is attached to the object's local coordinates and can be reused
+  // as the view rotates. Interpolate the diffuse band across the tube, then
+  // etch a finer contour over it, with a narrower pale grazing reflection.
+  if(!mesh.light){
+   mesh.light=Array.from({length:lines+1},(_,j)=>{
+    const f=(j+.5)/(lines+1),keyLight=Math.exp(-((f-.64)**2)/.055);
+    const rim=Math.exp(-((f-.82)**2)/.003);
+    const diffuse=g.createLinearGradient(-r,-r*.36,r,r*.40);
+    diffuse.addColorStop(0,this.blend(q[0],q[4],.10+.41*keyLight+.18*rim));
+    diffuse.addColorStop(.34,this.blend(q[0],q[2],.04+.24*keyLight));
+    diffuse.addColorStop(.66,this.blend(q[0],q[1],.08+.22*keyLight));
+    diffuse.addColorStop(1,this.blend(q[0],q[1],.14+.43*keyLight));
+    return diffuse;
+   });
+  }
+  if(!mesh.rim){
+   mesh.etch=g.createLinearGradient(-r*.40,r*.61,r*.65,-r*.31);
+   mesh.etch.addColorStop(0,q[4]);
+   mesh.etch.addColorStop(.28,this.blend(q[3],q[4],.74));
+   mesh.etch.addColorStop(.48,q[3]);
+   mesh.etch.addColorStop(.68,this.blend(q[1],q[2],.50));
+   mesh.etch.addColorStop(1,this.blend(q[0],q[1],.80));
+   mesh.rim=g.createLinearGradient(-r*.76,-r*.55,r*.70,r*.58);
+   mesh.rim.addColorStop(0,this.rgba(q[4],.88));
+   mesh.rim.addColorStop(.18,this.rgba(q[4],.60));
+   mesh.rim.addColorStop(.43,this.rgba(q[3],.13));
+   mesh.rim.addColorStop(1,this.rgba(q[1],.07));
+  }
+  // Paint the far wall first. The near wall occludes it at oblique angles.
+  for(const [from,to] of [[segments/2,segments],[0,segments/2]]){
+   for(let j=0;j<=lines;j++){
+    g.fillStyle=mesh.light[j];g.globalAlpha=a;
+    g.beginPath();trace(j,from,to);trace(j+1,to,from);g.closePath();g.fill();
+   }
+   for(let j=0;j<lines*2;j++){
+    let drawing=false;
+    g.beginPath();
+    for(let i=from;i<=to;i++){
+     const k=3*(j*(segments+1)+i),etch=mesh.etches;
+     if(etch[k+2]<0){drawing=false;continue;}
+     if(drawing)g.lineTo(etch[k],etch[k+1]);else g.moveTo(etch[k],etch[k+1]);
+     drawing=true;
+    }
+    g.strokeStyle=mesh.etch;
+    g.lineWidth=Math.max(.65,r*.0042)*(j%2===0?1.35:.70);
+    g.globalAlpha=a*(j%2===0?.87:.49);
+    g.stroke();
+   }
+   g.globalAlpha=a;g.strokeStyle=mesh.rim;g.lineWidth=Math.max(.8,r*.004);
+   g.beginPath();trace(0,from,to);g.stroke();
+   g.beginPath();trace(lines+1,from,to);g.stroke();
   }
   g.globalAlpha=a;
  }

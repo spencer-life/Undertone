@@ -20,7 +20,7 @@ try {
   ];
   const samp = sampler(gpu, { minFilter: 'linear', magFilter: 'linear' });
   const orbit = effect(gpu, shader('orbit.wgsl'), { set: { params: {
-    viewport: [width, height, width / height, 1], dynamics: [0, 604, 0.8, 0], style: [1, 1, 0, 1],
+    viewport: [width, height, width / height, 1], dynamics: [0, 604, 0.8, 0],
     ...Object.fromEntries(Object.entries(palette).map(([key, color]) => [key, rgba(color)])),
   } } });
   const bright = effect(gpu, shader('orbit-bright.wgsl'), { set: { src: scene, samp } });
@@ -33,7 +33,7 @@ try {
   }));
   const post = effect(gpu, shader('orbit-post.wgsl'), { set: {
     src: scene, bloom: blooms[0], samp,
-    post: { center: [0.5, 0.43], bloomStrength: 0.36, pad: 0 },
+    post: { center: [0.5, 0.44], bloomStrength: 0.36, pad: 0 },
   } });
 
   await Promise.all([

@@ -87,9 +87,9 @@ file access, saved history, or external publication tools are exposed.
 
 ## Energy Orbit
 
-Choose Energy orbit to use the approved procedural
-shader with deformed fabric layers, depth shading, traveling highlights, and
-selective HDR bloom. WebGPU is enabled by default on supported browsers. If adapter acquisition or rendering fails, the existing Canvas scene remains visible. Use `/?renderer=canvas` only to force the fallback for diagnostics.
+Energy Orbit traces a tilted torus around an open center. Fine magnetic field
+lines follow its surface, with a pale traveling highlight on the near rim and
+a cooler reflection along the inner edge. WebGPU is enabled by default on supported browsers. If adapter acquisition or rendering fails, the existing Canvas scene remains visible. Use `/?renderer=canvas` only to force the fallback for diagnostics.
 
 The checked-in vendor bundle needs no build to run. To edit the shader, use the
 [official project skill](.agents/skills/vgpu/SKILL.md), install the pinned tools

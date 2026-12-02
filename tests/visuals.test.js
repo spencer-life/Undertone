@@ -38,17 +38,26 @@ test('blackout and hidden document stop rendering work',()=>{
  const h=visualHarness();h.settings.blackout=true;h.visual.frame(1000);assert.equal(h.paints(),0);h.settings.blackout=false;h.scope.document.hidden=true;h.visual.frame(2000);assert.equal(h.paints(),0);h.scope.document.hidden=false;h.visual.frame(3000);assert.equal(h.paints(),1);
 });
 
-test('orb geometry visibly changes with elapsed time',()=>{
+test('magnetic field drifts smoothly and reproduces identical geometry at the same time',()=>{
  const {visual}=visualHarness();
- const sample=t=>{const points=[];const gradient={addColorStop(){}};const g={createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(v){points.push(v)},beginPath(){},lineTo(x,y){points.push(x,y)},moveTo(x,y){points.push(x,y)},stroke(){},save(){},restore(){},ellipse(...args){points.push(...args)}};visual.orbit(g,1000,600,t,['#000000','#222222','#555555','#999999','#ffffff'],1);return points;};
- const a=sample(0),b=sample(5);let square=0;for(let i=0;i<a.length;i++)square+=(a[i]-b[i])**2;assert(Math.sqrt(square/a.length)>10,'orb should move noticeably within five scene seconds');
+ const gradient={addColorStop(){}};
+ const g={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},
+  beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){}};
+ function sample(t){
+  visual.orbit(g,1000,600,t,['#000000','#222222','#555555','#999999','#ffffff'],1);
+  return Array.from(visual.orbitMesh.points);
+ }
+ const start=sample(0),later=sample(5);
+ assert.deepEqual(sample(0),start);
+ const largest=Math.max(...later.map((v,i)=>Math.abs(v-start[i])));
+ assert.ok(largest>4&&largest<30,'the surface should drift a few pixels without tumbling');
 });
 
 test('Canvas Orbit reuses static geometry and palette while framing phones with fewer vertices',()=>{
  const {visual}=visualHarness();
  let vertices=0;
  const gradient={addColorStop(){}};
- const g={createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},beginPath(){},
+ const g={createLinearGradient:()=>gradient,closePath(){},fill(){},createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},beginPath(){},
   lineTo(){vertices++;},moveTo(){vertices++;},stroke(){},save(){},restore(){},ellipse(){}};
  function draw(w,t,palette){
   vertices=0;visual.canvasFrame.palette={orbitAccents:palette};
@@ -58,7 +67,7 @@ test('Canvas Orbit reuses static geometry and palette while framing phones with 
  const light=['#111111','#333333','#777777','#aaaaaa','#ffffff'];
  const phone=draw(390,0,dark),cached=visual.orbitMesh;
  assert.equal(draw(390,2,dark),phone);assert.equal(visual.orbitMesh,cached);
- draw(390,2,light);assert.notDeepEqual(visual.orbitMesh.colors,cached.colors);
+ draw(390,2,light);assert.notEqual(visual.orbitMesh.light,cached.light);
  assert.ok(draw(1280,2,light)>phone);
 });
 
