@@ -38,10 +38,66 @@ test('blackout and hidden document stop rendering work',()=>{
  const h=visualHarness();h.settings.blackout=true;h.visual.frame(1000);assert.equal(h.paints(),0);h.settings.blackout=false;h.scope.document.hidden=true;h.visual.frame(2000);assert.equal(h.paints(),0);h.scope.document.hidden=false;h.visual.frame(3000);assert.equal(h.paints(),1);
 });
 
-test('orb geometry visibly changes with elapsed time',()=>{
- const {visual}=visualHarness();
- const sample=t=>{const points=[];const gradient={addColorStop(){}};const g={createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(v){points.push(v)},beginPath(){},lineTo(x,y){points.push(x,y)},moveTo(x,y){points.push(x,y)},stroke(){},save(){},restore(){},ellipse(...args){points.push(...args)}};visual.orbit(g,1000,600,t,['#000000','#222222','#555555','#999999','#ffffff'],1);return points;};
- const a=sample(0),b=sample(5);let square=0;for(let i=0;i<a.length;i++)square+=(a[i]-b[i])**2;assert(Math.sqrt(square/a.length)>10,'orb should move noticeably within five scene seconds');
+test('magnetic field drifts smoothly and reproduces identical geometry at the same time',()=>{
+ const {visual,scope}=visualHarness();
+ const gradient={addColorStop(){}};
+ const g={createLinearGradient:()=>gradient,createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},
+  beginPath(){},moveTo(){},lineTo(){},stroke(){},closePath(){},fill(){},drawImage(){},setTransform(){},clearRect(){}};
+ scope.document.createElement=()=>({getContext:()=>g});
+ function sample(t){
+  visual.orbit(g,1000,600,t,['#000000','#222222','#555555','#999999','#ffffff'],1);
+  return Array.from(visual.orbitMesh.points);
+ }
+ const start=sample(0),next=sample(1/30),later=sample(5);
+ assert.deepEqual(sample(0),start);
+ const largest=Math.max(...later.map((v,i)=>Math.abs(v-start[i])));
+ const perFrame=Math.max(...next.map((v,i)=>Math.abs(v-start[i])));
+ assert.ok(largest>18,'precession must visibly change the silhouette over a sustained phrase');
+ assert.ok(perFrame>0&&perFrame<2,'adjacent frames must stay continuous');
+});
+
+test('Canvas Orbit reaches the frame edges and separates bass, mids and treble',()=>{
+ const {visual,scope}=visualHarness(),gradient=()=>({addColorStop(){}});
+ let field=false,minX,minY,maxX,maxY,fineInk;
+ function vertex(x,y){
+  if(!field)return;
+  minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+ }
+ const g={createLinearGradient:gradient,createRadialGradient:gradient,fillRect(){},beginPath(){},fill(){},closePath(){},
+  translate(){field=true;},rotate(){field=false;},lineTo:vertex,moveTo:vertex,
+  drawImage(){},setTransform(){},clearRect(){},stroke(){if(this.strokeStyle===visual.orbitMesh.etch)fineInk.push(this.globalAlpha);}};
+ scope.document.createElement=()=>({getContext:()=>g});
+ function draw(w,h,bass=0,mid=0,high=0){
+  minX=minY=Infinity;maxX=maxY=-Infinity;fineInk=[];
+  Object.assign(visual.audioState,{bass,mid,high});visual.orbit(g,w,h,2,['#000000','#222222','#555555','#999999','#ffffff'],1);
+  assert(minX<-.5*w&&maxX>.5*w&&minY<-.43*h&&maxY>.57*h,'the flowing field should extend beyond all four viewport edges');
+  return {surface:Array.from(visual.orbitMesh.points),etches:Array.from(visual.orbitMesh.etches),ink:fineInk.slice()};
+ }
+ draw(1280,720);
+ const silent=draw(390,650);
+ assert.notDeepEqual(draw(390,650,.8).surface,silent.surface,'bass opens the orbit');
+ assert.notDeepEqual(draw(390,650,0,.8).etches,silent.etches,'mids move the windings');
+ assert.notDeepEqual(draw(390,650,0,0,.8).ink,silent.ink,'treble catches the fine strands');
+ assert.deepEqual(draw(390,650),silent,'silent redraws remain repeatable after music');
+});
+
+test('Canvas Orbit reuses static geometry and palette while framing phones with fewer vertices',()=>{
+ const {visual,scope}=visualHarness();
+ let vertices=0;
+ const gradient={addColorStop(){}};
+ const g={createLinearGradient:()=>gradient,closePath(){},fill(){},createRadialGradient:()=>gradient,fillRect(){},translate(){},rotate(){},beginPath(){},
+  lineTo(){vertices++;},moveTo(){vertices++;},stroke(){},save(){},restore(){},ellipse(){},drawImage(){},setTransform(){},clearRect(){}};
+ scope.document.createElement=()=>({getContext:()=>g});
+ function draw(w,t,palette){
+  vertices=0;visual.canvasFrame.palette={orbitAccents:palette};
+  visual.orbit(g,w,844,t,palette,1);return vertices;
+ }
+ const dark=['#010101','#222222','#444444','#666666','#888888'];
+ const light=['#111111','#333333','#777777','#aaaaaa','#ffffff'];
+ const phone=draw(390,0,dark),cached=visual.orbitMesh;
+ assert.equal(draw(390,2,dark),phone);assert.equal(visual.orbitMesh,cached);
+ draw(390,2,light);assert.notEqual(visual.orbitMesh.light,cached.light);
+ assert.ok(draw(1280,2,light)>phone);
 });
 
 function gpuVisualHarness(){
@@ -94,4 +150,87 @@ test('switching to stillness completes an in-flight scene transition immediately
   assert.equal(h.visual.activeScene,'horizon');assert.equal(h.visual.time,frozenTime);
   const paints=h.paints();h.visual.frame(1300);assert.equal(h.paints(),paints,'still scene must stop repainting after completion');
  }
+});
+
+function scheduledVisual(settings, Bridge){
+ const pending=new Map(),events={},media={matches:false,addEventListener(type,fn){events.motion=fn;}};
+ let id=0,reads=0,paints=0;
+ const scope={
+  window:{devicePixelRatio:1,matchMedia:()=>media,addEventListener(type,fn){events[type]=fn;}},
+  document:{hidden:false,addEventListener(type,fn){events[type]=fn;}},
+  requestAnimationFrame(fn){pending.set(++id,fn);return id;},
+  cancelAnimationFrame(id){pending.delete(id);},
+  UndertoneOrbitBridge:Bridge
+ };
+ const box={width:3840,height:2160};
+ const canvas={getContext:()=>({setTransform(){}}),getBoundingClientRect:()=>box};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../visuals.js'),'utf8')+'\nglobalThis.Visual=UndertoneVisuals;',scope);
+ const visual=new scope.Visual(canvas,()=>settings,()=>{reads++;return 0;});
+ visual.render=()=>paints++;
+ function refresh(ms){
+  const callbacks=[...pending.values()];pending.clear();
+  callbacks.forEach(fn=>fn(ms));
+ }
+ return {visual,media,events,scope,refresh,pending,canvas,box,reads:()=>reads,paints:()=>paints};
+}
+
+test('frame deadlines retain 30 and 20 fps across common display refresh rates',()=>{
+ for(const hz of [60,90,120,144]){
+  for(const eco of [false,true]){
+   const h=scheduledVisual({motion:60,eco,scene:'rain'});
+   for(let tick=0;tick<hz*5;tick++)h.refresh(tick*1000/hz);
+   assert.equal(h.paints(),(eco?20:30)*5,`${hz} Hz, eco ${eco}`);
+   assert.equal(h.reads(),h.paints(),'only analyze audio on admitted frames');
+   assert.equal(h.pending.size,1);
+  }
+ }
+});
+
+test('Settings holds the displayed frame, previews edits once, and resumes from the held time',()=>{
+ const settings={motion:60,scene:'rain'},h=scheduledVisual(settings);
+ h.refresh(0);h.refresh(50);
+ const held=h.visual.time,paints=h.paints(),reads=h.reads();
+ h.visual.setSettingsOpen(true);h.refresh(5000);
+ assert.equal(h.paints(),paints);assert.equal(h.pending.size,0);
+
+ settings.scene='orbit';settings.theme='rose';h.visual.invalidate();h.visual.reseed(7272);
+ h.visual.setSettingsOpen(true); // Crossing between settings panels must retain the preview request.
+ h.refresh(5100);h.refresh(5200);
+ assert.equal(h.visual.activeScene,'orbit');assert.equal(h.visual.transition,1);
+ assert.equal(h.visual.seed,7272);assert.equal(h.paints(),paints+1);assert.equal(h.pending.size,0);
+ assert.equal(h.reads(),reads);assert.equal(h.visual.time,held);
+
+ h.visual.setSettingsOpen(false);h.refresh(12000);
+ assert.equal(h.visual.time,held);assert.equal(h.pending.size,1);
+ h.refresh(12050);assert(h.visual.time>held);
+});
+
+test('opening Settings before the first draw keeps it, and closing respects motion preferences',()=>{
+ for(const reduced of [false,true]){
+  const h=scheduledVisual({motion:reduced?60:0,scene:'rain'});
+  h.media.matches=reduced;
+  h.visual.setSettingsOpen(true);h.refresh(200);
+  assert.equal(h.paints(),1);assert.equal(h.pending.size,0);
+  h.visual.setSettingsOpen(false);h.refresh(5000);
+  assert.equal(h.paints(),1);assert.equal(h.reads(),0);assert.equal(h.pending.size,0);
+ }
+});
+
+test('a still scene wakes once for renderer readiness or loss, layout, and visibility',()=>{
+ class Bridge{constructor(canvas,invalidate){this.notify=invalidate;} prepare(){}}
+ const settings={motion:0,scene:'orbit'},h=scheduledVisual(settings,Bridge);
+ h.refresh(0);assert.equal(h.pending.size,0);
+ assert.deepEqual([h.canvas.width,h.canvas.height],[1920,1080]);
+ h.visual.orbitGPU.notify();h.visual.orbitGPU.notify();assert.equal(h.pending.size,1);
+ h.refresh(100);assert.equal(h.paints(),2);assert.equal(h.pending.size,0);
+ h.box.width=1000;h.box.height=600;h.events.resize();h.refresh(200);assert.equal(h.paints(),3);
+ h.events.resize();assert.equal(h.pending.size,0,'unchanged layout must preserve an existing still');
+ settings.motion=60;h.visual.invalidate();h.refresh(300);assert.equal(h.pending.size,1);
+ settings.blackout=true;h.visual.invalidate();assert.equal(h.pending.size,0);
+ settings.blackout=false;h.visual.invalidate();h.refresh(10000);assert.equal(h.visual.time,0,'no catch-up after blackout');
+ h.scope.document.hidden=true;h.events.visibilitychange();assert.equal(h.pending.size,0);
+ h.visual.orbitGPU.notify();assert.equal(h.pending.size,0,'device loss while hidden is deferred');
+ h.scope.document.hidden=false;h.events.visibilitychange();h.refresh(11000);assert.equal(h.pending.size,1);
+ h.media.matches=true;h.events.motion();h.refresh(12000);assert.equal(h.pending.size,0);
+ h.media.matches=false;h.events.motion();h.refresh(13000);assert.equal(h.pending.size,1);
 });

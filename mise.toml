@@ -5,7 +5,7 @@ lockfile = true
 
 [tools]
 "aqua:pnpm/pnpm" = "12.5.1"
-node = "24.22.1"
+node = "24.22.3"
 "npm:vgpu" = "0.5.0"
 
 [tasks.deps]
@@ -26,14 +26,19 @@ description = "Build both WebGPU scene bundles from source"
 depends = ["deps"]
 run = "pnpm build:orbit"
 
+[tasks."build:styles"]
+description = "Compile Tailwind utilities and application styles with Vite"
+depends = ["deps"]
+run = "pnpm build:styles"
+
 [tasks.build]
 description = "Assemble the runtime-only release directory"
-depends = ["build:gpu"]
+depends = ["build:gpu", "build:styles"]
 run = "node scripts/build-site.mjs"
 
 [tasks.test]
 description = "Run Node regressions after generated precache assets exist"
-depends = ["build:gpu"]
+depends = ["build:gpu", "build:styles"]
 run = "pnpm test:unit"
 
 [tasks.ci]
@@ -60,7 +65,7 @@ printf 'pnpm=%s\n' "$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 
 [tasks."visual:ci"]
 description = "Capture scene appearance and motion; responsive coverage belongs to E2E"
-depends = ["build:gpu"]
+depends = ["build:gpu", "build:styles"]
 run = "bash scripts/visual-review.sh"
 
 [tasks."vgpu:ci"]
@@ -70,5 +75,5 @@ run = "bash scripts/vgpu-ci.sh"
 
 [tasks."e2e:ci"]
 description = "Run responsive overflow, interaction, and accessibility regressions"
-depends = ["build:gpu"]
+depends = ["build:gpu", "build:styles"]
 run = "bash scripts/e2e-ci.sh"

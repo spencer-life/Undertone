@@ -1,12 +1,13 @@
 # Undertone
 
-A no-build ambient audio PWA with stereo FLAC music, live binaural beats, and four generative scenes. Serve this directory over
-HTTPS or localhost; no compilation, external fonts, runtime packages, third-party streaming
-services, accounts, or API keys are required. The four bundled FLAC files total about 105 MB.
+A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the styles and GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. The four bundled FLAC files total about 105 MB.
 
 ## Run and verify
 
 ```sh
+pnpm dev
+# Vite development server at http://127.0.0.1:4178
+# Or serve compiled assets with the QA preview:
 pnpm preview
 # Open http://localhost:4178
 # Or: pnpm preview --port 4192
@@ -14,7 +15,7 @@ pnpm run check
 pnpm test
 ```
 
-The development server sends `Cache-Control: no-store` and disables new service-worker registration. Use a fresh port if a previous production preview already controls the origin; production files retain their normal offline behavior.
+Both local development commands disable new service-worker registration. The QA preview sends `Cache-Control: no-store`. Use a fresh port if a previous production preview already controls the origin; production files retain their normal offline behavior.
 
 Open `/tests/audio-browser.html` from a fresh origin (for example
 `http://127.0.0.1:4178/tests/audio-browser.html`) and press **Run audio checks**.
@@ -34,14 +35,14 @@ hosting metadata and its HUD script. The older `undertone-netlify-deploy.zip`
 was also found; `undertone-netlify-v4.zip` was not found. No existing Undertone
 Git checkout was found in the local development or Downloads directories.
 
-Verified production baseline: Netlify site `024413a7-613e-4a9c-9240-02ef9be77984`,
+Original September 2026 baseline: Netlify site `024413a7-613e-4a9c-9240-02ef9be77984`,
 manual production deploy `6ab1192844f2652114e323b5`, published
 2026-09-21T11:46:53Z. Source is now maintained in [spencer-life/Undertone](https://github.com/spencer-life/Undertone).
 The original ZIP remains available for rollback.
 
 ## Structure
 
-- `index.html`, `styles.css`, `layout.css`: accessible controls and integrated stage.
+- `index.html`, `undertone.css`, `styles.css`, `layout.css`: accessible controls and integrated stage. Vite combines scoped Tailwind utilities with the existing stylesheet cascade.
 - `app.js`: settings, saved mixes, playback, timer, TV navigation, PWA lifecycle.
 - `visuals.js`: seeded Canvas scenes and nine dark palettes, including Noir.
 - `audio.js`, `audio-worklet.js`: live tones, generated music, effects and continuous textures.
@@ -56,9 +57,9 @@ new music-forward balance.
 
 ## Deployment and updates
 
-Run `pnpm install --frozen-lockfile` and `pnpm build` to rebuild the approved Energy Orbit bundle and assemble `dist/`. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
+Run `pnpm install --frozen-lockfile` and `pnpm build` to compile styles, rebuild Energy Orbit and Event Horizon, and assemble `dist/`. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
 
-The existing Netlify site is configured with `netlify.toml`: validate syntax and tests, build, and publish `dist/`. GitHub Actions validates through the shared github-workflows baseline; Netlify owns deployment. See [CI](docs/ci.md).
+The live player is [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). Vercel builds `main` with `pnpm build` and serves `dist/`. Check the production alias’s Git SHA before comparing it with a checkout. The repository also retains its Netlify build configuration. See [CI](docs/ci.md).
 
 When changing runtime files, increment `CACHE` in `sw.js`. New service workers
 wait for existing tabs to close so a playing session is not replaced midway.
@@ -86,9 +87,16 @@ file access, saved history, or external publication tools are exposed.
 
 ## Energy Orbit
 
-Choose Energy orbit to use the approved procedural
-shader with deformed fabric layers, depth shading, traveling highlights, and
-selective HDR bloom. WebGPU is enabled by default on supported browsers. If adapter acquisition or rendering fails, the existing Canvas scene remains visible. Use `/?renderer=canvas` only to force the fallback for diagnostics.
+Energy Orbit layers an etched, slowly tilting ring over magnetic field lines
+that flow to the edges of the viewport. Bass swells expand the field, mids
+bend the winding, and higher notes catch the rim. WebGPU runs on supported
+browsers. The Canvas renderer carries the same composition when WebGPU is
+unavailable. Use `/?renderer=canvas` to check that path.
+
+All five scenes follow smoothed musical levels. The visual signal comes from
+the recorded track or the generated score. The binaural tones and speaker
+pulse stay out of the visual signal. Silent scenes continue their idle motion.
+Zero motion and the system reduced-motion preference keep the scene still.
 
 The checked-in vendor bundle needs no build to run. To edit the shader, use the
 [official project skill](.agents/skills/vgpu/SKILL.md), install the pinned tools

@@ -9,7 +9,7 @@ function harness() {
   const registrations = [];
   const settings = {
     scene: 'tides', theme: 'rose', motion: 40, brightness: 80, eco: false, blackout: false,
-    musicSource: 'library', track: 'broken-glimmers', autoMix: false, music: 70,
+    musicSource: 'library', track: 'broken-glimmers', score: 'velvet', autoMix: false, music: 70,
     beats: true, beatVolume: 14, master: 35, hz: 10, carrier: 220, route: 'speakers',
     rain: 10, ocean: 0, noise: 10, noiseType: 'brown', preset: 'soft'
   };
@@ -26,14 +26,15 @@ function harness() {
       presets: { focus: 'Focus', soft: 'Relaxed focus', relax: 'Relax', ambient: 'Ambient' },
       scenes: { tides: 'Living contours', dunes: 'Silk drift', orbit: 'Energy orbit', rain: 'Wet glass' },
       themes: { rose: 'Rose Dark', noir: 'Noir' },
-      tracks: { 'broken-glimmers': 'Broken Glimmers', 'safe-space': 'Safe Space' }
+      tracks: { 'broken-glimmers': 'Broken Glimmers', 'safe-space': 'Safe Space' },
+      scores: { velvet: 'Velvet room', cedar: 'Cedar canopy' }
     }),
     change: patch => { calls.push(['change', patch]); Object.assign(settings, patch); },
     setPreset: preset => { calls.push(['preset', preset]); settings.preset = preset; },
     applyMusic: (patch, signal) => {
       calls.push(['music', patch, signal]);
-      Object.assign(settings, { musicSource: patch.musicSource || settings.musicSource, track: patch.track || settings.track, autoMix: patch.autoMix ?? settings.autoMix });
-      runtime.currentTrack = { id: settings.track, title: settings.track };
+      Object.assign(settings, { musicSource: patch.musicSource || settings.musicSource, track: patch.track || settings.track, score: patch.score || settings.score, autoMix: patch.autoMix ?? settings.autoMix });
+      runtime.currentTrack = settings.musicSource === 'library' ? { id: settings.track, title: settings.track } : null;
     }
   };
   const cleanup = registerUndertoneTools(api);
@@ -113,6 +114,35 @@ test('music selection infers the library and rejects conflicting generated setti
   assert.equal(h.calls[0][1].musicSource, 'library');
   assert.throws(() => tool(h, 'select_music').execute({ source: 'generated', track: 'safe-space' }, {}), /cannot be combined/);
   assert.throws(() => tool(h, 'select_music').execute({ source: 'generated', autoMix: true }, {}), /cannot be combined/);
+  h.cleanup();
+});
+
+test('generated compositions are discoverable and selectable by catalog ID', async () => {
+  const h = harness(), select = tool(h, 'select_music');
+  const initial = await tool(h, 'get_undertone_state').execute({});
+  assert.deepEqual(initial.options.scores, ['velvet', 'cedar']);
+  assert.equal(initial.options.labels.scores.cedar, 'Cedar canopy');
+  assert.deepEqual(select.inputSchema.properties.score.enum, initial.options.scores);
+  const result = await select.execute({ score: 'cedar' });
+  assert.deepEqual(h.calls[0][1], { score: 'cedar', musicSource: 'generated' });
+  assert.equal(result.settings.score, 'cedar');
+  assert.equal(result.settings.musicSource, 'generated');
+  assert.equal(result.currentTrack, null);
+  await select.execute({ source: 'library' });
+  const recalled = await select.execute({ source: 'generated' });
+  assert.equal(recalled.settings.score, 'cedar');
+  h.cleanup();
+});
+
+test('score conflicts and unknown IDs fail before changing music', async () => {
+  const h = harness(), select = tool(h, 'select_music');
+  for (const input of [
+    { score: 'cedar', source: 'library' }, { score: 'cedar', track: 'safe-space' },
+    { score: 'cedar', autoMix: true }, { score: 'missing' },
+  ]) assert.throws(() => select.execute(input), RangeError);
+  assert.equal(h.calls.length, 0);
+  await select.execute({ score: 'cedar', source: 'generated', autoMix: false });
+  assert.equal(h.calls[0][1].autoMix, false);
   h.cleanup();
 });
 

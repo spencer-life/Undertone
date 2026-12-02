@@ -26,11 +26,11 @@ if ! pnpm exec vgpu doctor --pretty >"$OUT/doctor.txt" 2>&1; then
 fi
 pnpm check:orbit >"$OUT/check-orbit.txt" 2>&1
 pnpm render:orbit >"$OUT/render-orbit.txt" 2>&1
-pnpm build:orbit >"$OUT/build-orbit.txt" 2>&1
+pnpm build:assets >"$OUT/build-assets.txt" 2>&1
 cp artifacts/orbit-t0.ppm artifacts/orbit-t25.ppm "$OUT/"
 tar -czf "$OUT/review-runtime.tgz" index.html styles.css layout.css app.js visuals.js \
   orbit-bridge.js black-hole-bridge.js audio.js audio-worklet.js music-library.js \
-  tracks.js webmcp.js sw.js manifest.webmanifest icons vendor gpu scripts tests package.json
+  tracks.js webmcp.js sw.js manifest.webmanifest icons vendor gpu scripts tests package.json -C vendor undertone.css
 
 if [[ -n "${AGENT_BROWSER_BIN:-}" ]]; then
   : "${AGENT_BROWSER_BIN}"
@@ -183,13 +183,12 @@ wait_scene
 capture orbit-webgpu
 ab 'observe Orbit motion' wait 3000 >/dev/null
 capture orbit-webgpu-later
-state_capture sound-picker 'document.querySelector("#soundQuickButton").click()'
-state_capture music-picker 'document.querySelector("#musicQuickButton").click()'
-state_capture scene-picker 'document.querySelector("#sceneQuickButton").click()'
-state_capture color-picker 'document.querySelector("#colorQuickButton").click()'
-state_capture timer-picker 'document.querySelector("#timerButton").click()'
-state_capture route-picker 'document.querySelector("#routeQuick").click()'
-ab 'switch to Event Horizon' eval 'document.querySelector("#routeQuick").click(); window.undertoneDebug.change({scene:"horizon",theme:"mono",motion:60,brightness:100}); true' >/dev/null
+state_capture settings 'document.querySelector("#settingsButton").click()'
+for spec in 'sound:soundQuickButton' 'music:musicQuickButton' 'scene:sceneQuickButton' 'color:colorQuickButton' 'timer:timerButton' 'route:routeQuick'; do
+  state_capture "${spec%%:*}-picker" "document.getElementById('${spec#*:}').click()"
+  ab 'return to settings' eval 'document.querySelector(".dock-picker:not([hidden]) .settings-back").click()' >/dev/null
+done
+ab 'switch to Event Horizon' eval 'document.querySelector("#settingsButton").click(); window.undertoneDebug.change({scene:"horizon",theme:"mono",motion:60,brightness:100}); true' >/dev/null
 wait_scene
 capture event-horizon
 ab 'observe Event Horizon motion' wait 3000 >/dev/null
@@ -216,6 +215,6 @@ for spec in 'mobile:390:844' 'ipad:834:1194'; do
   capture "orbit-$name"
 done
 ab 'restore desktop viewport' set viewport 1440 900 >/dev/null
-state_capture tune 'window.undertoneDebug.change({theme:"mono",motion:60});document.querySelector("#dockControls").click()'
+state_capture tune 'window.undertoneDebug.change({theme:"mono",motion:60});document.querySelector("#settingsButton").click();document.querySelector("#dockControls").click()'
 state_capture tune-about 'document.querySelector("#tab-about").click()'
 echo 'GPU checks passed: compiled shaders, real pixels, scene startup, still mode, resize and teardown.'

@@ -3,5 +3,5 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "24.22.1"
+  NODE_VERSION = "24.22.3"
   PNPM_FLAGS = "--frozen-lockfile"

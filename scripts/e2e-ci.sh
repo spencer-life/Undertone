@@ -57,7 +57,7 @@ audit_overflow() {
   echo "==> Responsive overflow audit: $name ($width x $height)"
   agent-browser --session "$SESSION" set viewport "$width" "$height" >/dev/null
   agent-browser --session "$SESSION" wait 600
-  agent-browser --session "$SESSION" eval '(()=>{
+  agent-browser --session "$SESSION" eval '(async()=>{
     const tol=2;
     const visible=(el)=>{
       const style=getComputedStyle(el);
@@ -78,22 +78,28 @@ audit_overflow() {
       if(r.left<-tol||r.right>innerWidth+tol) issues.push({type:"viewport-child",element:name(el),left:r.left,right:r.right,innerWidth});
     }
     const hero=document.querySelector("#stageCenter");
-    if(visible(hero)&&getComputedStyle(hero).opacity!=="0"&&hero.getBoundingClientRect().bottom>dr.top-8) issues.push({type:"hero-dock-overlap",heroBottom:hero.getBoundingClientRect().bottom,dockTop:dr.top});
+    if(visible(hero)&&getComputedStyle(hero).opacity!=="0"){
+      const r=hero.getBoundingClientRect();
+      if(r.right>dr.left-8&&r.left<dr.right+8&&r.bottom>dr.top-8&&r.top<dr.bottom+8)issues.push({type:"hero-dock-overlap",heroRight:r.right,heroBottom:r.bottom,dockTop:dr.top});
+    }
     const pickerBounds=[];
-    for(const picker of document.querySelectorAll(".dock-picker")){
-      const wasHidden=picker.hidden;
-      const oldAnimation=picker.style.animation;
-      picker.style.animation="none";
-      picker.hidden=false;
+    const sheet=document.getElementById("settingsSheet"),toggle=document.getElementById("settingsButton");
+    const settled=()=>Promise.allSettled(sheet.getAnimations({subtree:true}).map(animation=>animation.finished));
+    toggle.click();
+    for(const trigger of [null,"soundQuickButton","musicQuickButton","sceneQuickButton","colorQuickButton","timerButton","routeQuick"]){
+      if(trigger)document.getElementById(trigger).click();
+      await settled();
+      const picker=sheet.querySelector(".dock-picker:not([hidden])");
       const r=picker.getBoundingClientRect();
       pickerBounds.push({id:picker.id,left:r.left,right:r.right,top:r.top,bottom:r.bottom});
       if(picker.scrollWidth>picker.clientWidth+tol) issues.push({type:"picker-content-width",id:picker.id,scrollWidth:picker.scrollWidth,clientWidth:picker.clientWidth});
       if(r.left<-tol||r.right>innerWidth+tol||r.top<-tol||r.bottom>innerHeight+tol) issues.push({type:"picker-viewport",id:picker.id,left:r.left,right:r.right,top:r.top,bottom:r.bottom,innerWidth,innerHeight});
       const overlap=Math.min(r.bottom,dr.bottom)-Math.max(r.top,dr.top);
       if(overlap>tol) issues.push({type:"picker-dock-overlap",id:picker.id,overlap,dockTop:dr.top,pickerBottom:r.bottom});
-      picker.hidden=wasHidden;
-      picker.style.animation=oldAnimation;
+      if(trigger)picker.querySelector(".settings-back").click();
     }
+    toggle.click();
+    await settled();
     const result={viewport:{width:innerWidth,height:innerHeight},dock:{left:dr.left,right:dr.right,top:dr.top,bottom:dr.bottom,clientWidth:dock.clientWidth,scrollWidth:dock.scrollWidth},pickerBounds,issues};
     if(issues.length) throw new Error("Responsive overflow: "+JSON.stringify(result));
     return JSON.stringify(result);
@@ -140,14 +146,46 @@ NODE
 }
 
 run_a11y "main"
+agent-browser --session "$SESSION" click "#settingsButton"
+agent-browser --session "$SESSION" wait 300
+run_a11y "settings"
+agent-browser --session "$SESSION" eval '(async()=>{
+  const get=id=>document.getElementById(id);
+  const sheet=get("settingsSheet");
+  const bounds=sheet.getBoundingClientRect();
+  const back=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+  const checkFocus=id=>{if(document.activeElement!==get(id))throw Error("Focus did not return to "+id);};
+  for(const [row,page] of [["sceneQuickButton","scenePicker"],["timerButton","timerPicker"],["soundQuickButton","soundPicker"]]){
+    get(row).click();
+    const active=get(page),next=sheet.getBoundingClientRect();
+    if(active.hidden||active.inert||!get("settingsPicker").inert||[...sheet.querySelectorAll(".dock-picker:not([inert])")].length!==1)
+      throw Error("Inactive settings page accepted input on "+page);
+    if(Math.abs(next.top-bounds.top)>1||Math.abs(next.width-bounds.width)>1)throw Error("Settings moved on "+page);
+    if(page==="scenePicker"){
+      const views=[...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="New view");
+      if(views.length!==1||!active.contains(views[0]))throw Error("New view must live in Scene settings");
+      const previous=window.undertoneDebug.state.seed;
+      views[0].click();
+      if(previous===window.undertoneDebug.state.seed)throw Error("New view did not change the scene seed");
+    }
+    back();checkFocus(row);
+  }
+  back();checkFocus("settingsButton");
+  get("settingsButton").click();
+  await new Promise(resolve=>setTimeout(resolve,220));
+  if(sheet.inert||get("settingsPicker").hidden)throw Error("Reopening during dismissal lost the settings page");
+  return true;
+})()' >/dev/null
+agent-browser --session "$SESSION" click "#settingsButton"
 
 for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQuickButton" "color:#colorQuickButton" "timer:#timerButton" "route:#routeQuick"; do
   name="${spec%%:*}"
   selector="${spec#*:}"
+  agent-browser --session "$SESSION" click "#settingsButton"
   agent-browser --session "$SESSION" click "$selector"
   agent-browser --session "$SESSION" wait 300
   run_a11y "$name-picker"
-  agent-browser --session "$SESSION" click "$selector"
+  agent-browser --session "$SESSION" click "#settingsButton"
 done
 
 echo "==> Palette changes do not tint application chrome"
@@ -163,26 +201,30 @@ fi
 agent-browser --session "$SESSION" eval 'window.undertoneDebug.change({theme:"mono"}); true' >/dev/null
 
 echo "==> Quick-control behavior"
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#soundQuickButton"
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="focus"]'
 MODE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.preset' | tail -1 | tr -d '"\r')"
 if [[ "$MODE" != "focus" ]]; then echo "Sound picker did not change mode"; exit 1; fi
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="soft"]'
-agent-browser --session "$SESSION" click "#soundQuickButton"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#timerButton"
 agent-browser --session "$SESSION" click '[data-timer="15"]'
 TIMER_SETTING="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.timer' | tail -1 | tr -d '"\r')"
 if [[ "$TIMER_SETTING" != "15" ]]; then echo "Timer picker did not update timer"; exit 1; fi
-agent-browser --session "$SESSION" click "#timerButton"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#routeQuick"
 agent-browser --session "$SESSION" click '[data-route="speakers"]'
 ROUTE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.route' | tail -1 | tr -d '"\r')"
 if [[ "$ROUTE" != "speakers" ]]; then echo "Output picker did not switch route"; exit 1; fi
 agent-browser --session "$SESSION" click '[data-route="headphones"]'
-agent-browser --session "$SESSION" click "#routeQuick"
+agent-browser --session "$SESSION" click "#settingsButton"
 
+agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#dockControls"
 agent-browser --session "$SESSION" wait 500
 run_a11y "tune"
@@ -212,6 +254,50 @@ if [[ "$PLAYING" != "true" || "$BREATHING" != "true" ]]; then
   echo "Playback or breathing guide did not start: playing=$PLAYING breathing=$BREATHING"
   exit 1
 fi
+
+audit_mouse_idle() {
+  agent-browser --session "$SESSION" wait 7200
+  agent-browser --session "$SESSION" eval '(() => {
+    const visible = selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0;
+    };
+    if (!document.body.classList.contains("idle") ||
+        ["#transportDock", ".stage-top", "#stageCenter", "#transportPeek"].some(visible))
+      throw Error("Mouse-idle controls remained visible");
+    return true;
+  })()' >/dev/null
+  agent-browser --session "$SESSION" mouse move 41 120
+  agent-browser --session "$SESSION" wait 300
+  agent-browser --session "$SESSION" eval '(() => {
+    if (document.body.classList.contains("idle") ||
+        getComputedStyle(document.querySelector("#transportDock")).visibility !== "visible" ||
+        !window.undertoneDebug.playing) throw Error("Mouse movement failed to reveal the dock");
+    return true;
+  })()' >/dev/null
+}
+
+echo "==> A stationary mouse leaves only the scene until it moves"
+audit_mouse_idle
+
+echo "==> Revealing tucked controls preserves playback and keyboard focus"
+agent-browser --session "$SESSION" eval 'document.querySelector("#visual").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"}))' >/dev/null
+agent-browser --session "$SESSION" wait 6000
+agent-browser --session "$SESSION" eval '(() => {
+  const pill = document.querySelector("#transportPeek");
+  if (pill.hidden) throw Error("Touch controls did not tuck");
+  pill.dispatchEvent(new PointerEvent("pointerenter", {pointerType: "touch"}));
+  if (pill.hidden) throw Error("Touch lost its target before the click");
+  return true;
+})()' >/dev/null
+agent-browser --session "$SESSION" focus '#transportPeek'
+agent-browser --session "$SESSION" press Enter
+agent-browser --session "$SESSION" eval '(() => {
+  if (document.body.classList.contains("transport-tucked") ||
+      !window.undertoneDebug.playing || document.activeElement.id !== "playButton")
+    throw Error("Revealing playback controls lost playback or focus");
+  return true;
+})()' >/dev/null
 
 agent-browser --session "$SESSION" eval 'window.undertoneDebug.setTimer(0.1); true' >/dev/null
 TIMER_START="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.timerRemaining' | tail -1 | tr -d '"\r')"
@@ -267,10 +353,17 @@ fs.writeFileSync(file,JSON.stringify({timerStart,timerMid,paused1,paused2,resume
 NODE
 
 echo "==> Reduced motion stops the breathing frame loop"
+agent-browser --session "$SESSION" eval 'window.undertoneDebug.setTimer(0); true' >/dev/null
 agent-browser --session "$SESSION" set media reduced-motion
 agent-browser --session "$SESSION" click '#playButton'
 agent-browser --session "$SESSION" wait 300
 agent-browser --session "$SESSION" eval '(()=>{if(window.undertoneDebug.breathingActive)throw Error("Breathing loop continues under reduced motion");if(document.querySelector("#breathLabel").textContent!=="Breathe at your own pace")throw Error("Reduced-motion breathing hint missing");return true})()' >/dev/null
+audit_mouse_idle
+agent-browser --session "$SESSION" eval '(() => {
+  if (getComputedStyle(document.querySelector("#transportDock")).transitionDuration !== "0s")
+    throw Error("Reduced motion still animates the dock");
+  return true;
+})()' >/dev/null
 agent-browser --session "$SESSION" click '#playButton'
 
 echo "Web E2E passed: WCAG 2.2 AA axe audits, timer lifecycle, and breathing motion."

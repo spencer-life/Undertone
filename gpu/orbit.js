@@ -8,9 +8,6 @@ import POST_SHADER from './orbit-post.wgsl';
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, Number(value) || 0));
 const rgba = (rgb) => [rgb[0], rgb[1], rgb[2], 1];
-const orbitStyle = (theme) => theme === 'mono'
-  ? [0.52, 1, 0, 0.86]
-  : [1, 1, 0, 1];
 const BLURS = [
   { direction: [1, 0], radius: 1 },
   { direction: [0, 1], radius: 1 },
@@ -59,7 +56,7 @@ export async function createOrbitRenderer(canvas, { onFailure } = {}) {
     const orbitEffect = effect(gpu, ORBIT_SHADER, {
       label: 'undertone-orbit-scene',
       set: { params: {
-        viewport: [1, 1, 1, 1], dynamics: [0, 604, 0.8, 0], style: [1, 1, 0, 1],
+        viewport: [1, 1, 1, 1], dynamics: [0, 604, 0.8, 0], bands: [0, 0, 0, 0],
         background: rgba(initialPalette.background), low: rgba(initialPalette.low),
         primary: rgba(initialPalette.primary), secondary: rgba(initialPalette.secondary),
         highlight: rgba(initialPalette.highlight),
@@ -102,28 +99,28 @@ export async function createOrbitRenderer(canvas, { onFailure } = {}) {
         blur: { texelSize: bloomTargets[index % 2].texelSize, ...BLURS[index] },
       }));
     };
-    let previousViewport = [], previousDynamics = [], previousStyle = [], previousPalette;
-    const draw = ({ width, height, dpr = 1, time = 0, seed = 604, theme = 'ocean', brightness = 80, energy = 0, eco = false } = {}) => {
+    let previousViewport = [], previousDynamics = [], previousBands = [], previousPalette;
+    const draw = ({ width, height, dpr = 1, time = 0, seed = 604, theme = 'ocean', brightness = 80, energy = 0, audio, eco = false } = {}) => {
       if (disposed) return false;
       const started = performance.now();
       try {
         const [pixelWidth, pixelHeight, renderScale] = orbitRenderSize(width, height, dpr, eco);
         resize(pixelWidth, pixelHeight);
         const palette = orbitPalette(theme);
-        const style = orbitStyle(theme);
         const viewport = [pixelWidth, pixelHeight, pixelWidth / pixelHeight, renderScale];
         const dynamics = [Number(time) || 0, Number(seed) || 0, clamp(brightness, 10, 100) / 100, clamp(energy, 0, 1)];
+        const bands = [audio?.bass, audio?.mid, audio?.high, audio?.pulse ?? energy].map(value => clamp(value, 0, 1));
         const params = {};
         if (viewport.some((value, index) => value !== previousViewport[index])) params.viewport = viewport;
         if (dynamics.some((value, index) => value !== previousDynamics[index])) params.dynamics = dynamics;
-        if (style.some((value, index) => value !== previousStyle[index])) params.style = style;
+        if (bands.some((value, index) => value !== previousBands[index])) params.bands = bands;
         if (palette !== previousPalette) Object.assign(params, {
           background: rgba(palette.background), low: rgba(palette.low),
           primary: rgba(palette.primary), secondary: rgba(palette.secondary), highlight: rgba(palette.highlight),
         });
         if (Object.keys(params).length) orbitEffect.set({ params });
         previousViewport = viewport; previousDynamics = dynamics;
-        previousStyle = style; previousPalette = palette;
+        previousBands = bands; previousPalette = palette;
         frame(gpu, (currentFrame) => {
           currentFrame.pass(sceneTarget, orbitEffect);
           currentFrame.pass(bloomTargets[0], brightEffect);

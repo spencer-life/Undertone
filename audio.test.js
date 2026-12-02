@@ -87,7 +87,7 @@ class MockParam {
   setTargetAtTime(value){this.value=value;return this;}
 }
 class MockNode {
-  connect(){return this;}
+  connect(target){(this.outputs??=[]).push(target);return target;}
   disconnect(){return this;}
 }
 class MockContext {
@@ -97,7 +97,7 @@ class MockContext {
   createBiquadFilter(){const n=new MockNode();n.frequency=new MockParam();n.Q=new MockParam();return n;}
   createConvolver(){return new MockNode();}
   createAnalyser(){const n=new MockNode();n.fftSize=256;n.getFloatTimeDomainData=data=>data.fill(0);return n;}
-  createChannelMerger(){return new MockNode();}
+  createChannelMerger(){this.lastMerger=new MockNode();return this.lastMerger;}
   createStereoPanner(){const n=new MockNode();n.pan=new MockParam();return n;}
   createOscillator(){const n=new MockNode();n.frequency=new MockParam();n.detune=new MockParam();n.start=()=>{};n.stop=()=>{};n.type='sine';return n;}
   createScriptProcessor(){return new MockNode();}
@@ -112,7 +112,15 @@ test('pause, resume, timer, stop, and destroy preserve transport state',async()=
   const settings={score:'velvet',noiseType:'brown',master:35,pad:70,melody:0,rain:10,ocean:10,noise:10,beats:true,beatVolume:14,carrier:220,hz:10,route:'speakers'};
   const audio=new UndertoneAudio();
   try{
-    await audio.init(settings);assert.equal(audio.textureMode,'fallback');assert.deepEqual(Object.keys(UT_SCORES),['velvet','horizon','nocturne']);assert(audio.voices.some(voice=>voice.kind==='bell'),'melody events were not rendered ahead while muted');
+    await audio.init(settings);assert.equal(audio.textureMode,'fallback');assert.deepEqual(Object.keys(UT_SCORES),['velvet','horizon','nocturne','felt','tidal','cedar','lantern']);assert(audio.voices.some(voice=>voice.kind==='bell'),'melody events were not rendered ahead while muted');
+    for(const music of [audio.musicFilter,audio.melody,audio.wet,audio.delayWet])assert(music.outputs.includes(audio.scoreAnalyser));
+    for(const other of [audio.beatBus,audio.noise,audio.ocean,audio.rain,audio.master])assert(!other.outputs.includes(audio.scoreAnalyser));
+    assert(!audio.scoreAnalyser.outputs?.length,'analysis must never double the audible mix');
+    await audio.testChannel('right');
+    assert.deepEqual(audio.ctx.lastMerger.outputs,[audio.master],'ear test must follow master volume while transport is paused');
+    assert(audio.transport.outputs.includes(audio.master));
+    assert(audio.master.outputs.includes(audio.ctx.destination));
+    assert.equal(audio.ctx.state,'suspended');
     await audio.play(settings);assert.equal(audio.running,true);assert.equal(audio.ctx.state,'running');
     await audio.pause();assert.equal(audio.running,false);assert.equal(audio.ctx.state,'suspended');assert.equal(audio.transport.gain.value,0);
     await audio.play({...settings,melody:22});assert.equal(audio.running,true);assert.equal(audio.ctx.state,'running');assert(audio.liveSettings.melody===22);
@@ -120,4 +128,40 @@ test('pause, resume, timer, stop, and destroy preserve transport state',async()=
     audio.armTimer(10);assert.equal(audio.remaining(),10);audio.clearTimer();assert.equal(audio.remaining(),null);
     await audio.stop();assert.equal(audio.running,false);assert.equal(audio.ctx.state,'suspended');assert.equal(audio.chordIndex,0);assert.equal(audio.nextChord,.08);assert.equal(audio.scoreEpoch,.08);await audio.destroy();assert.equal(audio.ctx,null);
   }finally{global.window=previousWindow;}
+});
+
+test('library playback skips the generated score and live source changes restart it',async()=>{
+  const previousWindow=global.window;global.window={AudioContext:MockContext,isSecureContext:false};
+  const settings={musicSource:'library',score:'velvet',noiseType:'brown',master:35,pad:70,melody:22,rain:10,ocean:0,noise:10,beats:true,beatVolume:14,carrier:250,hz:10,route:'headphones'};
+  const audio=new UndertoneAudio();
+  try{
+    await audio.play(settings);
+    assert.equal(audio.voices.length,0);
+    audio.ctx.currentTime=180;audio.schedule();
+    assert.equal(audio.voices.length,0);
+    audio.apply({...settings,musicSource:'generated'});
+    assert.equal(audio.scoreEpoch,180.08);
+    assert(audio.voices.some(v=>v.kind==='pad')&&audio.voices.some(v=>v.kind==='bell'));
+    audio.apply(settings);audio.ctx.currentTime+=5;audio.schedule();
+    assert.equal(audio.voices.length,0);
+  }finally{await audio.destroy();global.window=previousWindow;}
+});
+
+test('all authored ambient parts have valid notes in every bar and release to silence',async()=>{
+  const previousWindow=global.window;global.window={AudioContext:MockContext,isSecureContext:false};
+  const settings={musicSource:'generated',score:'felt',noiseType:'brown',master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,beats:true,beatVolume:14,carrier:250,hz:10,route:'headphones'};
+  const audio=new UndertoneAudio();
+  try{
+    await audio.play(settings);
+    for(const [id,score] of Object.entries(UT_SCORES).filter(([,score])=>score.parts)){
+      audio.apply({...settings,score:id});
+      const bars=Math.ceil((audio.ctx.currentTime+120-audio.scoreEpoch)/score.seconds);
+      const events=score.parts.reduce((sum,part)=>sum+part.events.length,0);
+      assert.equal(audio.voices.length,bars*events,id);
+      for(const voice of audio.voices){
+        assert(voice.oscs.every(osc=>Number.isFinite(osc.frequency.value)&&osc.frequency.value>20));
+        assert.equal(voice.env.gain.value,0,`${id} envelope must finish at zero`);
+      }
+    }
+  }finally{await audio.destroy();global.window=previousWindow;}
 });

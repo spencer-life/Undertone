@@ -8,8 +8,9 @@ Run repository work through `mise`. `deps` restores the frozen pnpm lockfile and
 checks direct imports; it never upgrades packages automatically. `lint` runs the
 existing JavaScript syntax checks, not a full TypeScript or ESLint audit.
 `build:gpu` resolves WGSL modules once per bundle build. `build` assembles the
-runtime-only release directory. Standalone `pnpm test` builds the GPU bundles before `test:unit`, so a fresh
-checkout has every precache asset. Mise `test` shares the `build:gpu` prerequisite
+runtime-only release directory. `build:styles` runs Vite and the official Tailwind plugin.
+Standalone `pnpm test` builds the styles and GPU bundles before `test:unit`.
+Mise `test` shares both build prerequisites
 and calls `test:unit` directly to avoid a duplicate build. `ci` coordinates these dependencies;
 shared prerequisites run once within a mise invocation.
 
@@ -35,7 +36,7 @@ that syntax. Inline pinned provider actions satisfy both without disabling audit
 
 Mise caches locked tools. The actual `pnpm store path` is exported by a mise task
 and cached with OS/architecture/lockfile keys. GPU CI also caches the portable
-software-renderer download; Visual Review caches its pinned browser binary.
+software-renderer download. Visual Review uses the runner’s installed Chrome when available.
 E2E/GPU share an OS/architecture/version-keyed npm download cache for the pinned
 agent-browser package (`~/.npm/_cacache`, excluding npm configuration and logs).
 The QA harness is freshly installed with `--prefer-offline`; installed package
@@ -75,8 +76,7 @@ fail; it cannot yield an all-green skipped suite.
 
 Visual Review builds through the shared mise prerequisite once and captures 30
 scene/theme/motion samples. The six duplicated responsive captures were removed;
-E2E owns the 13-viewport screenshots and asserted geometry/a11y matrix. The pinned
-Playwright 1.55.0 browser is cached by OS/architecture/version. Generated evidence
+E2E owns the 13-viewport screenshots and asserted geometry/a11y matrix. The project lockfile pins Playwright. On machines without Chrome, the script installs its paired Chromium headless shell. CI keys that fallback cache by OS, architecture and lockfile. Generated evidence
 is always fresh, and uploaded E2E/GPU artifacts exclude installed QA harness
 packages. No test verdict or screenshot cache is used.
 
@@ -94,11 +94,7 @@ remain separate. Physical-device/listening/contrast limits still apply.
 
 ## Deployment boundary
 
-Vercel's native Git integration owns `energy-orbit-lab` previews. The existing
-Netlify main configuration remains untouched; GitHub Actions never runs a provider
-CLI deployment or deploy hook. CI passing is distinct from a Vercel build succeeding
-and from inspecting a rendered scene. Do not merge the temporary validation PR to
-main as a side effect of preview work.
+Vercel serves the live player at [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). `vercel.json` selects the static build in `dist/`. Check the deployment's Git SHA for both the production alias and the branch preview. GitHub Actions tests the change independently.
 
 ## Historical evidence
 

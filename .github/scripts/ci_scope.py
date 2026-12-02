@@ -26,7 +26,7 @@ def classify(paths):
             selected.update({"ci", "vgpu"})
         elif path == "scripts/e2e-ci.sh":
             selected.add("e2e")
-        elif path == "scripts/visual-review.sh":
+        elif path in {"scripts/visual-review.sh", "scripts/capture-scenes.mjs"}:
             selected.add("visual")
         elif path.startswith("labs/") or p.name.endswith(".test.js"):
             selected.add("ci")

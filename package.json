@@ -2,21 +2,28 @@
   "name": "undertone",
   "private": true,
   "version": "0.3.0",
-  "description": "A no-build ambient audio and generative scene PWA",
+  "description": "A static ambient audio and generative scene PWA",
   "scripts": {
     "check": "node --check app.js && node --check visuals.js && node --check audio.js && node --check audio-worklet.js && node --check sw.js && node --check tracks.js && node --check music-library.js && node --check webmcp.js && node --check orbit-bridge.js && node --check black-hole-bridge.js && node --check gpu/orbit.js && node --check gpu/palettes.js",
-    "test": "pnpm build:orbit && pnpm test:unit",
+    "test": "pnpm build:assets && pnpm test:unit",
     "test:unit": "node --test audio.test.js tests/*.test.js",
-    "preview": "pnpm build:orbit && python3 scripts/preview.py",
+    "preview": "pnpm build:assets && python3 scripts/preview.py",
     "build:orbit": "node scripts/build-orbit.mjs",
     "check:orbit": "vgpu check gpu/orbit.wgsl --require-validation && vgpu check gpu/orbit-bright.wgsl --require-validation && vgpu check gpu/orbit-blur.wgsl --require-validation && vgpu check gpu/orbit-post.wgsl --require-validation && vgpu check gpu/optimized-black-hole/bake.wgsl --require-validation && vgpu check gpu/optimized-black-hole/refine.wgsl --require-validation && vgpu check gpu/optimized-black-hole/shade.wgsl --require-validation && vgpu check gpu/optimized-black-hole/bloom.wgsl --require-validation && vgpu check gpu/optimized-black-hole/composite.wgsl --require-validation",
     "render:orbit": "node scripts/render-orbit.mjs",
-    "build": "pnpm build:orbit && node scripts/build-site.mjs"
+    "build": "pnpm build:assets && node scripts/build-site.mjs",
+    "dev": "pnpm build:orbit && vite",
+    "build:styles": "vite build",
+    "build:assets": "pnpm build:orbit && pnpm build:styles"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@vgpu/wgsl": "0.5.0",
-    "esbuild": "0.25.12",
-    "vgpu": "0.5.0"
+    "esbuild": "0.28.2",
+    "playwright-core": "1.65.1",
+    "tailwindcss": "4.3.5",
+    "vgpu": "0.5.0",
+    "vite": "8.4.0"
   },
   "packageManager": "pnpm@12.5.1"
 }
