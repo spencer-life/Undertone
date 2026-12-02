@@ -212,10 +212,17 @@
   sync();
  });
  function applyTheme(){const chrome=UT_THEMES.mono,root=document.documentElement;for(const k of ['bg','bg2','surface','raised','text','secondary','muted','line','accent','strong','ink'])root.style.setProperty('--'+k,chrome[k]);document.querySelector('meta[name=theme-color]').content=chrome.bg;}
+ const currentIntentionOption=$('currentIntention');
  function syncStageIntention(){
   const intention=getListeningIntention();
-  $('currentIntention').textContent=listeningModeLabel(state);
-  $('stageState').value=intention||'';
+  const chooser=$('stageState');
+  if(intention){
+   currentIntentionOption.remove();
+  }else{
+   currentIntentionOption.textContent=listeningModeLabel(state);
+   if(!currentIntentionOption.parentNode)chooser.prepend(currentIntentionOption);
+  }
+  chooser.value=intention||'';
   const output=state.route==='headphones'?'Binaural beats need stereo headphones. Music works on speakers.':'Speaker pulse · Music works on speakers.';
   $('heroNote').textContent=state.beats?`${fmtHz(state.hz)} Hz · ${output}`:'Beat layer off';
  }

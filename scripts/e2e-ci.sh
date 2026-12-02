@@ -60,6 +60,9 @@ agent-browser --session "$SESSION" eval '(() => {
     chooser.value = intention;
     chooser.dispatchEvent(new Event("change", {bubbles:true}));
     const state = window.undertoneDebug.state;
+    const options = Array.from(chooser.options, option => option.value);
+    if (options.join(",") !== "focus,wind-down,ambient" || chooser.value !== intention)
+      throw Error("The native picker must contain each intention exactly once");
     if (state.hz !== hz || state.beats !== beats || window.undertoneDebug.playing)
       throw Error("Intention settings or idle playback changed unexpectedly for " + intention);
   }
