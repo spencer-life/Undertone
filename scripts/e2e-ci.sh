@@ -165,7 +165,7 @@ agent-browser --session "$SESSION" eval '(async()=>{
     const active=get(page),next=sheet.getBoundingClientRect();
     if(active.hidden||active.inert||!get("settingsPicker").inert||[...sheet.querySelectorAll(".dock-picker:not([inert])")].length!==1)
       throw Error("Inactive settings page accepted input on "+page);
-    if(Math.abs(next.top-bounds.top)>1||Math.abs(next.width-bounds.width)>1)throw Error("Settings moved on "+page);
+    if(Math.abs(next.bottom-bounds.bottom)>1||Math.abs(next.left-bounds.left)>1||Math.abs(next.width-bounds.width)>1)throw Error("Settings moved on "+page);
     if(page==="scenePicker"){
       const views=[...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="New view");
       if(views.length!==1||!active.contains(views[0]))throw Error("New view must live in Scene settings");

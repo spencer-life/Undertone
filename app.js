@@ -465,6 +465,7 @@
    $(oldTrigger).setAttribute('aria-expanded','false');
   }
   activePicker=type;
+  settingsSheet.dataset.page=type;
   settingsSheet.inert=false;
   settingsSheet.classList.add('is-open');
   page.hidden=false;

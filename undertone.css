@@ -132,3 +132,38 @@
 .grouped-picker #musicStatus {
   margin-top: 6px;
 }
+
+.settings-sheet {
+  height: min(224px, var(--picker-height));
+}
+.settings-sheet[data-page="timer"] {
+  height: min(252px, var(--picker-height));
+}
+.settings-sheet:is([data-page="sound"], [data-page="scene"]) {
+  height: min(66dvh, 620px, var(--picker-height));
+}
+.settings-sheet .grouped-picker {
+  padding: 0 14px 14px;
+  scroll-padding-block: 72px 14px;
+}
+.settings-sheet .grouped-picker .dock-picker-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  margin: 0 -14px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg2);
+}
+@media (max-height: 440px) {
+  .settings-sheet .grouped-picker {
+    scroll-padding-block-start: 8px;
+  }
+  .settings-sheet .grouped-picker .dock-picker-head {
+    position: static;
+  }
+}
+.settings-sheet .grouped-picker .settings-back {
+  margin: 0;
+}
