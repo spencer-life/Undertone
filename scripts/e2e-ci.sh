@@ -255,6 +255,50 @@ if [[ "$PLAYING" != "true" || "$BREATHING" != "true" ]]; then
   exit 1
 fi
 
+audit_mouse_idle() {
+  agent-browser --session "$SESSION" wait 7200
+  agent-browser --session "$SESSION" eval '(() => {
+    const visible = selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0;
+    };
+    if (!document.body.classList.contains("idle") ||
+        ["#transportDock", ".stage-top", "#stageCenter", "#transportPeek"].some(visible))
+      throw Error("Mouse-idle controls remained visible");
+    return true;
+  })()' >/dev/null
+  agent-browser --session "$SESSION" mouse move 41 120
+  agent-browser --session "$SESSION" wait 300
+  agent-browser --session "$SESSION" eval '(() => {
+    if (document.body.classList.contains("idle") ||
+        getComputedStyle(document.querySelector("#transportDock")).visibility !== "visible" ||
+        !window.undertoneDebug.playing) throw Error("Mouse movement failed to reveal the dock");
+    return true;
+  })()' >/dev/null
+}
+
+echo "==> A stationary mouse leaves only the scene until it moves"
+audit_mouse_idle
+
+echo "==> Revealing tucked controls preserves playback and keyboard focus"
+agent-browser --session "$SESSION" eval 'document.querySelector("#visual").dispatchEvent(new PointerEvent("pointerdown", {bubbles: true, pointerType: "touch"}))' >/dev/null
+agent-browser --session "$SESSION" wait 6000
+agent-browser --session "$SESSION" eval '(() => {
+  const pill = document.querySelector("#transportPeek");
+  if (pill.hidden) throw Error("Touch controls did not tuck");
+  pill.dispatchEvent(new PointerEvent("pointerenter", {pointerType: "touch"}));
+  if (pill.hidden) throw Error("Touch lost its target before the click");
+  return true;
+})()' >/dev/null
+agent-browser --session "$SESSION" focus '#transportPeek'
+agent-browser --session "$SESSION" press Enter
+agent-browser --session "$SESSION" eval '(() => {
+  if (document.body.classList.contains("transport-tucked") ||
+      !window.undertoneDebug.playing || document.activeElement.id !== "playButton")
+    throw Error("Revealing playback controls lost playback or focus");
+  return true;
+})()' >/dev/null
+
 agent-browser --session "$SESSION" eval 'window.undertoneDebug.setTimer(0.1); true' >/dev/null
 TIMER_START="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.timerRemaining' | tail -1 | tr -d '"\r')"
 BREATH_START="$(agent-browser --session "$SESSION" eval 'parseFloat(document.querySelector("#breathRing").style.getPropertyValue("--breath"))' | tail -1 | tr -d '"\r')"
@@ -309,10 +353,17 @@ fs.writeFileSync(file,JSON.stringify({timerStart,timerMid,paused1,paused2,resume
 NODE
 
 echo "==> Reduced motion stops the breathing frame loop"
+agent-browser --session "$SESSION" eval 'window.undertoneDebug.setTimer(0); true' >/dev/null
 agent-browser --session "$SESSION" set media reduced-motion
 agent-browser --session "$SESSION" click '#playButton'
 agent-browser --session "$SESSION" wait 300
 agent-browser --session "$SESSION" eval '(()=>{if(window.undertoneDebug.breathingActive)throw Error("Breathing loop continues under reduced motion");if(document.querySelector("#breathLabel").textContent!=="Breathe at your own pace")throw Error("Reduced-motion breathing hint missing");return true})()' >/dev/null
+audit_mouse_idle
+agent-browser --session "$SESSION" eval '(() => {
+  if (getComputedStyle(document.querySelector("#transportDock")).transitionDuration !== "0s")
+    throw Error("Reduced motion still animates the dock");
+  return true;
+})()' >/dev/null
 agent-browser --session "$SESSION" click '#playButton'
 
 echo "Web E2E passed: WCAG 2.2 AA axe audits, timer lifecycle, and breathing motion."

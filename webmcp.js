@@ -26,7 +26,7 @@
   });
 
   const STATE_KEYS = [
-    'musicSource', 'track', 'autoMix', 'music', 'beats', 'beatVolume', 'master',
+    'musicSource', 'track', 'score', 'autoMix', 'music', 'beats', 'beatVolume', 'master',
     'hz', 'carrier', 'route', 'rain', 'ocean', 'noise', 'noiseType', 'theme',
     'scene', 'seed', 'motion', 'brightness', 'eco', 'blackout', 'preset'
   ];
@@ -36,7 +36,7 @@
     'music', 'beatVolume', 'rain', 'ocean', 'noise', 'master', 'hz', 'carrier',
     'beats', 'route', 'noiseType'
   ];
-  const MUSIC_KEYS = ['track', 'source', 'autoMix'];
+  const MUSIC_KEYS = ['track', 'score', 'source', 'autoMix'];
 
   function isObject(value) {
     return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -126,6 +126,7 @@
       scenes: valuesFrom(supplied, ['scenes', 'scene'], FALLBACK_OPTIONS.scenes),
       themes: valuesFrom(supplied, ['themes', 'theme'], FALLBACK_OPTIONS.themes),
       tracks: valuesFrom(supplied, ['tracks', 'track'], FALLBACK_OPTIONS.tracks),
+      scores: valuesFrom(supplied, ['scores', 'score'], []),
       sources: valuesFrom(supplied, ['sources', 'musicSource', 'source'], FALLBACK_OPTIONS.sources),
       routes: valuesFrom(supplied, ['routes', 'route'], FALLBACK_OPTIONS.routes),
       noiseTypes: valuesFrom(supplied, ['noiseTypes', 'noiseType'], FALLBACK_OPTIONS.noiseTypes)
@@ -134,7 +135,8 @@
       presets: labelsFrom(supplied, ['presets', 'preset'], catalog.presets),
       scenes: labelsFrom(supplied, ['scenes', 'scene'], catalog.scenes),
       themes: labelsFrom(supplied, ['themes', 'theme'], catalog.themes),
-      tracks: labelsFrom(supplied, ['tracks', 'track'], catalog.tracks)
+      tracks: labelsFrom(supplied, ['tracks', 'track'], catalog.tracks),
+      scores: labelsFrom(supplied, ['scores', 'score'], catalog.scores)
     };
     return catalog;
   }
@@ -238,16 +240,18 @@
   function executeMusic(api, input, options, signal, readState) {
     const patch = validatePatch(input, {
       track: { type: 'string', values: current => current.tracks },
+      score: { type: 'string', values: current => current.scores },
       source: { type: 'string', values: current => current.sources },
       autoMix: { type: 'boolean' }
     }, 'select_music', options);
-    if (patch.source === 'generated' && (Object.prototype.hasOwnProperty.call(patch, 'track') || patch.autoMix === true)) {
+    if (patch.score && patch.source === 'library') {
+      throw new RangeError('A generated score cannot be combined with the library source.');
+    }
+    if (patch.score) patch.source = 'generated';
+    if (patch.source === 'generated' && (patch.track || patch.autoMix === true)) {
       throw new RangeError('Generated music cannot be combined with a library track or automatic mixing.');
     }
-    if (!Object.prototype.hasOwnProperty.call(patch, 'source') &&
-        (Object.prototype.hasOwnProperty.call(patch, 'track') || patch.autoMix === true)) {
-      patch.source = 'library';
-    }
+    if (!patch.source && (patch.track || patch.autoMix === true)) patch.source = 'library';
     if (signalAborted(signal)) return Promise.reject(abortError());
     const combined = combineSignal(signal, MUSIC_TIMEOUT_MS);
     if (signalAborted(combined.signal)) {
@@ -395,10 +399,11 @@
       },
       {
         name: 'select_music',
-        description: 'Select a fixed library track or generated music and optional automatic mixing.',
+        description: 'Select a recording by track ID or a live composition by score ID. Automatic mixing applies to library recordings.',
         inputSchema: {
           type: 'object', properties: {
             track: { type: 'string', enum: options.tracks },
+            ...(options.scores.length ? { score: { type: 'string', enum: options.scores } } : {}),
             source: { type: 'string', enum: options.sources },
             autoMix: { type: 'boolean' }
           }, additionalProperties: false

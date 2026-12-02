@@ -149,11 +149,9 @@ body.transport-tucked .transport-peek{display:inline-flex!important}
 .picker-frequency-live .value{display:flex;align-items:baseline;gap:4px}
 .picker-frequency-live .value #hzValue{font-size:24px}
 .picker-frequency-live .channels{text-align:right;font-size:10px;color:var(--muted)}
-.music-picker-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.music-picker-grid label,.generated-picker{font-size:10px;color:var(--muted)}
-.music-picker-grid select,.generated-picker select{margin-top:4px;width:100%}
+.soundtrack-picker{display:block;color:var(--muted)}
+.soundtrack-picker select{display:block;margin-top:4px;width:100%}
 .music-picker-actions{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:8px}
-.generated-picker{display:block;margin-top:8px}
 .picker-status{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
 .picker-status p{margin-top:3px}
 .quick-timer-options{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -194,6 +192,9 @@ body.transport-tucked .transport-peek{display:inline-flex!important}
 .cinema .stage-top,.cinema .stage-bottom,.cinema .stage-center{
  transition:opacity 240ms ease,visibility 0s
 }
-.cinema.idle .stage-top,.cinema.idle .stage-bottom,.cinema.idle .stage-center{
- transition-delay:0s,240ms
+.cinema .stage-dock{
+ transition:opacity 240ms ease,visibility 0s,translate 420ms cubic-bezier(.22,1,.36,1)
+}
+.cinema.idle .stage-top,.cinema.idle .stage-bottom,.cinema.idle .stage-center,.cinema.idle .stage-dock{
+ transition-delay:0s,240ms,0s
 }

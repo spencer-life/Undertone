@@ -134,7 +134,6 @@ body.cinema{overflow:hidden}
  .mode-picker-options{grid-template-columns:1fr 1fr}
  .picker-inline-row{grid-template-columns:1fr}
  .frequency-picker-options{justify-content:space-between}
- .music-picker-grid{grid-template-columns:1fr}
  .quick-timer-options{grid-template-columns:1fr 1fr 1fr}
  .panel{width:100%}
  .panel-tabs{padding:0 12px 5px}
@@ -226,7 +225,6 @@ button[aria-pressed=true].choice,
  .frequency-picker-options{gap:6px}
  .frequency-picker-options>span{margin-left:2px}
  .picker-frequency-live{margin-top:10px;padding-top:10px}
- .music-picker-grid{gap:10px}
  .music-picker-actions{gap:12px;margin-top:12px}
  .picker-status{margin-top:10px;padding-top:10px}
  .scene-picker-options,.color-picker-options{gap:9px}
@@ -661,7 +659,7 @@ button[aria-pressed=true].choice,
 .cinema .stage-identity .scene-id,.cinema .stage-center .state-line,
 .cinema .stage-dock .dock-controls,.cinema .stage-dock .dock-pick-copy>span,
 .mode-picker-options button span,.frequency-picker-options>span,
-.picker-frequency-live .channels,.music-picker-grid label,.generated-picker,
+.picker-frequency-live .channels,.soundtrack-picker,
 .quick-route-options button span,.panel-scroll .label-desc{font-size:11px}
 
 @media(max-width:640px){.cinema .stage-center{top:min(39%,calc(50svh - 100px))}}
