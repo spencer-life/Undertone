@@ -838,12 +838,17 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
  background:radial-gradient(ellipse,rgba(0,0,0,.82) 18%,rgba(0,0,0,.54) 45%,transparent 73%);
 }
 @media (min-width:900px) {
- body:not(.cinema) .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center {
+ body:not(.cinema) .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center,
+ .cinema .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center {
   left:24px;
   bottom:23px;
   transform:none;
   padding:0;
   text-align:left;
+ }
+ .cinema .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center {
+  left:max(24px,4vw);
+  bottom:max(23px,5vh);
  }
 }
 @media (max-height:470px) and (min-aspect-ratio:3/2) {
