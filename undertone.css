@@ -24,9 +24,9 @@
   letter-spacing: -.015em;
 }
 #transportDock #playButton {
-  background: var(--text);
-  color: var(--ink);
-  border: 1px solid var(--text);
+  background: var(--tw-color-blue-900);
+  color: var(--tw-color-blue-50);
+  border: 1px solid var(--tw-color-blue-600);
   box-shadow: 0 1px 3px #0004;
 }
 #transportDock #settingsButton, .dock-picker .settings-back {
@@ -81,7 +81,7 @@
   color: var(--text);
 }
 @media (hover:hover) and (pointer:fine) {
-  #transportDock #playButton:hover { background: white }
+  #transportDock #playButton:hover { background: color-mix(in srgb, var(--tw-color-blue-900), var(--tw-color-blue-800) 65%) }
   #transportDock #settingsButton:hover, .dock-picker .settings-back:hover,
   #settingsPicker .setting-row:hover, .dock-picker button[aria-pressed="false"]:hover {
     background-color: var(--raised);
