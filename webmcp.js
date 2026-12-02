@@ -331,7 +331,7 @@
     const definitions = [
       {
         name: 'get_undertone_state',
-        description: 'Read current Undertone settings, playback state, and available fixed options.',
+        description: 'Read current Undertone settings, playback state, and available fixed options. The preset is custom when the beat settings differ from the chosen preset.',
         inputSchema: { type: 'object', properties: {}, additionalProperties: false },
         annotations: { readOnlyHint: true, consequentialHint: false },
         execute(input) { validateGetter(input); return readState(); }

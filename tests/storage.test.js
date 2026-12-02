@@ -59,3 +59,17 @@ test('id-less backups produce stable distinct entries on each read',()=>{
   assert.notEqual(first[0].id,first[1].id);
  }
 });
+
+test('history preserves explicit Wind down sessions without relabeling earlier Relax sessions',()=>{
+ const modes=source.slice(source.indexOf(' const PRESETS='),source.indexOf(' const SCENES='));
+ const cleanup=source.slice(source.indexOf(' function legacyId('),source.indexOf(' function readStored('));
+ const scope={ENUMS:{preset:['relax']},clamp:(value,min,max)=>Math.min(max,Math.max(min,value))};
+ vm.runInNewContext(modes+cleanup+';this.restore=cleanHistory;',scope);
+ const original={id:'one',date:10,seconds:30,preset:'relax',beats:true,hz:6};
+ const [legacy,bedtime]=scope.restore([original,{...original,id:'two',intention:'wind-down'}]);
+ assert.equal('intention' in legacy,false);
+ assert.equal(scope.listeningModeLabel(legacy),'Relax');
+ assert.equal(scope.listeningModeLabel(bedtime),'Wind down');
+ assert.equal(scope.listeningModeLabel({...original,beforeWindDown:{}}),'Wind down');
+ assert.equal(scope.listeningModeLabel({...bedtime,hz:10}),'Custom');
+});

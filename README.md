@@ -57,6 +57,10 @@ new music-forward balance.
 
 ## Listening
 
+Use the intention chooser above Play for **Focus**, **Wind down**, or **Ambient only**. New listeners start with **Relaxed focus** and **Velvet room**, a live composition that plays without a recording download. Selecting an intention keeps your soundtrack. After a manual beat change, **Custom** identifies settings that differ from the selected preset.
+
+Wind down starts with a 30-minute fade-out timer, 20% scene brightness, and screen wake lock off. Adjust the timer, brightness, black screen, or keep-awake setting in **Settings → Sound → Bedtime setup**. Undertone remembers those choices for the next bedtime session and restores your previous screen and timer settings when you switch intentions.
+
 Open **Settings → Sound → Music → Soundtrack** to choose a recording or a live ambient composition. The six recordings include the rhythmic synth loop **Lights** and the softer, spacious **Moongate**. Recordings support automatic crossfades. Live compositions range from felt keys and plucked strings to coastal swells and low drones. In the same Sound panel, Beats changes the listening mode and beat frequency, and Output controls the listening route and volume. Scene settings group scene choices, New view, and the color palette.
 
 In the immersive player, the controls fade after 6.5 seconds of mouse inactivity during playback. Moving the mouse reveals them. On a touchscreen, tap the scene or the compact Playing control to bring back the dock.
