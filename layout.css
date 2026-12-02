@@ -815,6 +815,15 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
  font-size:12px;
 }
 .stage[data-artwork="orbit"] .stage-start { display:none }
+@media (min-width:900px) {
+ body:not(.cinema) .stage[data-artwork="orbit"] .stage-center {
+  left:24px;
+  bottom:23px;
+  transform:none;
+  padding:0;
+  text-align:left;
+ }
+}
 @media (max-height:470px) and (min-aspect-ratio:3/2) {
  .cinema .stage[data-artwork="orbit"] .stage-center {
   left:max(14px,env(safe-area-inset-left));
