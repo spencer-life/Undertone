@@ -157,6 +157,36 @@ test('frame deadlines retain 30 and 20 fps across common display refresh rates',
  }
 });
 
+test('Settings holds the displayed frame, previews edits once, and resumes from the held time',()=>{
+ const settings={motion:60,scene:'rain'},h=scheduledVisual(settings);
+ h.refresh(0);h.refresh(50);
+ const held=h.visual.time,paints=h.paints(),reads=h.reads();
+ h.visual.setSettingsOpen(true);h.refresh(5000);
+ assert.equal(h.paints(),paints);assert.equal(h.pending.size,0);
+
+ settings.scene='orbit';settings.theme='rose';h.visual.invalidate();h.visual.reseed(7272);
+ h.visual.setSettingsOpen(true); // Crossing between settings panels must retain the preview request.
+ h.refresh(5100);h.refresh(5200);
+ assert.equal(h.visual.activeScene,'orbit');assert.equal(h.visual.transition,1);
+ assert.equal(h.visual.seed,7272);assert.equal(h.paints(),paints+1);assert.equal(h.pending.size,0);
+ assert.equal(h.reads(),reads);assert.equal(h.visual.time,held);
+
+ h.visual.setSettingsOpen(false);h.refresh(12000);
+ assert.equal(h.visual.time,held);assert.equal(h.pending.size,1);
+ h.refresh(12050);assert(h.visual.time>held);
+});
+
+test('opening Settings before the first draw keeps it, and closing respects motion preferences',()=>{
+ for(const reduced of [false,true]){
+  const h=scheduledVisual({motion:reduced?60:0,scene:'rain'});
+  h.media.matches=reduced;
+  h.visual.setSettingsOpen(true);h.refresh(200);
+  assert.equal(h.paints(),1);assert.equal(h.pending.size,0);
+  h.visual.setSettingsOpen(false);h.refresh(5000);
+  assert.equal(h.paints(),1);assert.equal(h.reads(),0);assert.equal(h.pending.size,0);
+ }
+});
+
 test('a still scene wakes once for renderer readiness or loss, layout, and visibility',()=>{
  class Bridge{constructor(canvas,invalidate){this.notify=invalidate;} prepare(){}}
  const settings={motion:0,scene:'orbit'},h=scheduledVisual(settings,Bridge);

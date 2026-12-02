@@ -185,29 +185,92 @@
  async function acquireWake(){if(!state.keepAwake||!playing||document.hidden||wakeLock||wakePending)return;if(!('wakeLock'in navigator)){$('wakeDescription').textContent='Not supported by this browser. Adjust your device’s sleep settings.';return;}wakePending=true;try{wakeLock=await navigator.wakeLock.request('screen');$('wakeDescription').textContent='Screen-awake request is active.';wakeLock.addEventListener('release',()=>{wakeLock=null;$('wakeDescription').textContent='Released by the browser; will retry when you return.';});if(!playing||!state.keepAwake)await releaseWake();}catch(_){$('wakeDescription').textContent='The browser declined. Power-saving or device settings may override this.';}finally{wakePending=false;}}
  async function releaseWake(){if(wakeLock)try{await wakeLock.release();}catch(_){}wakeLock=null;}
  function setupMedia(){if(!('mediaSession'in navigator))return;try{if('MediaMetadata'in window)navigator.mediaSession.metadata=new MediaMetadata({title:musicTitle(),artist:'Undertone',album:PRESETS[state.preset].label});navigator.mediaSession.setActionHandler('play',()=>{if(!playing)togglePlay();});navigator.mediaSession.setActionHandler('pause',()=>{if(playing)togglePlay();});navigator.mediaSession.setActionHandler('stop',()=>finishSession());}catch(_){} }
- let panelCloseTimer=null,tabMotionRevision=0,tabAnimations=[];
+ let tabAnimation=null,panelRevision=0;
  const calmEase='cubic-bezier(.22,1,.36,1)',motionReduced=()=>visual.reduced?.matches;
- function cancelTabAnimations(){for(const animation of tabAnimations)try{animation.cancel();}catch(_){}tabAnimations=[];}
- function setTabState(name,focus=false){tab=name;$$('[data-tab]').forEach(b=>{const selected=b.dataset.tab===name;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;});$$('[role=tabpanel]').forEach(p=>p.hidden=p.id!=='pane-'+name);$('panelScroll').scrollTop=0;if(name==='sessions'){renderSaved();renderHistory();}if(focus)$('tab-'+name).focus();}
- async function activateTab(name,focus=false,animate=true){
-  const revision=++tabMotionRevision;
-  cancelTabAnimations();
-  const target=$('pane-'+name),current=$$('[role=tabpanel]').find(p=>!p.hidden);
-  if(!target)return;
-  if(current===target||!animate||motionReduced()||typeof target.animate!=='function'){setTabState(name,focus);return;}
-  $$('[data-tab]').forEach(b=>{const selected=b.dataset.tab===name;b.setAttribute('aria-selected',String(selected));b.tabIndex=selected?0:-1;});
-  if(focus)$('tab-'+name).focus();
-  const out=current.animate([{opacity:1,transform:'translateY(0)'},{opacity:0,transform:'translateY(-6px)'}],{duration:100,easing:calmEase,fill:'both'});
-  tabAnimations=[out];try{await out.finished;}catch(_){}
-  if(revision!==tabMotionRevision)return;
-  out.cancel();setTabState(name);
-  const incoming=target.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'translateY(0)'}],{duration:180,easing:calmEase,fill:'both'});
-  tabAnimations=[incoming];try{await incoming.finished;}catch(_){}
-  if(revision===tabMotionRevision){incoming.cancel();tabAnimations=[];}
+ function cancelTabAnimation(){
+  tabAnimation?.cancel();
+  tabAnimation=null;
  }
- function finishPanelClose(){const scrim=$('scrim');scrim.hidden=true;scrim.classList.remove('is-closing');document.body.classList.remove('panel-open');$('shell').removeAttribute('inert');$('shell').removeAttribute('aria-hidden');if(prevFocus&&prevFocus.getClientRects().length)prevFocus.focus();else $('settingsButton').focus();resetIdle();}
- function openPanel(name='tune'){clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();closeDockPickers({linger:false});prevFocus=document.activeElement;wakeUI();const scrim=$('scrim');scrim.hidden=false;scrim.classList.remove('is-closing');document.body.classList.add('panel-open');$('shell').setAttribute('inert','');$('shell').setAttribute('aria-hidden','true');setTabState(name);void scrim.offsetWidth; scrim.classList.add('is-open');$('closePanel').focus();}
- function closePanel(){const scrim=$('scrim');if(scrim.hidden||scrim.classList.contains('is-closing'))return;closeDockPickers();clearTimeout(panelCloseTimer);tabMotionRevision++;cancelTabAnimations();scrim.classList.remove('is-open');scrim.classList.add('is-closing');if(motionReduced())finishPanelClose();else panelCloseTimer=setTimeout(finishPanelClose,180);}
+ visual.reduced?.addEventListener?.('change',()=>{if(motionReduced())cancelTabAnimation();});
+ function setTabState(name,focus=false){
+  tab=name;
+  for(const button of $$('[data-tab]')){
+   const selected=button.dataset.tab===name;
+   button.setAttribute('aria-selected',String(selected));
+   button.tabIndex=selected?0:-1;
+  }
+  for(const pane of $$('[role=tabpanel]'))pane.hidden=pane.id!=='pane-'+name;
+  $('panelScroll').scrollTop=0;
+  if(name==='sessions'){renderSaved();renderHistory();}
+  if(focus)$('tab-'+name).focus({preventScroll:true});
+ }
+ function activateTab(name,focus=false,animate=true){
+  const target=$('pane-'+name);
+  if(!target)return;
+  if(name===tab){
+   if(focus)$('tab-'+name).focus({preventScroll:true});
+   return;
+  }
+  const order=$$('[data-tab]').map(button=>button.dataset.tab);
+  const offset=order.indexOf(name)>order.indexOf(tab)?8:-8;
+  cancelTabAnimation();
+  setTabState(name,focus);
+  if(animate&&!motionReduced()&&target.animate){
+   tabAnimation=target.animate([
+    {opacity:.68,transform:`translateX(${offset}px)`},
+    {opacity:1,transform:'translateX(0)'}
+   ],{duration:145,easing:calmEase});
+  }
+ }
+ function finishPanelClose(){
+  const scrim=$('scrim'),shell=$('shell');
+  scrim.hidden=true;
+  if(!dockPickerOpen())visual.setSettingsOpen(false);
+  scrim.classList.remove('is-closing');
+  document.body.classList.remove('panel-open');
+  shell.removeAttribute('inert');
+  shell.removeAttribute('aria-hidden');
+  const target=prevFocus?.getClientRects().length?prevFocus:$('settingsButton');
+  target.focus({preventScroll:true});
+  prevFocus=null;
+  resetIdle();
+ }
+ function openPanel(name='tune'){
+  const scrim=$('scrim'),shell=$('shell');
+  panelRevision++;
+  cancelTabAnimation();
+  if(scrim.hidden){
+   const trigger=document.activeElement;
+   prevFocus=trigger===document.body||trigger?.closest('.dock-picker')?$('settingsButton'):trigger;
+  }
+  visual.setSettingsOpen(true);
+  closeDockPickers({linger:false});
+  wakeUI();
+  scrim.hidden=false;
+  scrim.inert=false;
+  scrim.classList.remove('is-closing');
+  scrim.classList.add('is-open');
+  document.body.classList.add('panel-open');
+  setTabState(name);
+  $('closePanel').focus({preventScroll:true});
+  shell.setAttribute('inert','');
+  shell.setAttribute('aria-hidden','true');
+ }
+ function closePanel(){
+  const scrim=$('scrim');
+  if(scrim.hidden||scrim.classList.contains('is-closing'))return;
+  const revision=++panelRevision;
+  cancelTabAnimation();
+  closeDockPickers();
+  scrim.inert=true;
+  scrim.classList.remove('is-open');
+  scrim.classList.add('is-closing');
+  const exits=motionReduced()?[]:[...(scrim.getAnimations?.()||[]),...($('panel').getAnimations?.()||[])];
+  if(!exits.length){finishPanelClose();return;}
+  Promise.allSettled(exits.map(effect=>effect.finished)).then(()=>{
+   if(revision===panelRevision)finishPanelClose();
+  });
+ }
  let transportTimer=null;
  function stopTransportTimer(){clearTimeout(transportTimer);transportTimer=null;}
  function revealTransport({temporary=true}={}){stopTransportTimer();document.body.classList.remove('transport-tucked');$('transportPeek').hidden=true;if(temporary&&playing)scheduleTransportTuck(8000);}
@@ -249,67 +312,82 @@
  window.addEventListener('resize',updateDockLayout);
  window.visualViewport?.addEventListener('resize',updateDockLayout);
  window.visualViewport?.addEventListener('scroll',updateDockLayout);
- function dockPickerOpen(){return Object.values(dockPickers).some(([id])=>!$(id).hidden);}
+ const settingsSheet=$('settingsSheet');
+ let activePicker=null;
+ function dockPickerOpen(){return activePicker!==null;}
  function closeDockPickers({linger=true,restoreFocus=false}={}){
-  const open=dockPickerOpen();
-  for(const [id,buttonId] of Object.values(dockPickers)){
-   const picker=$(id);
-   picker.toggleAttribute('data-dismiss',linger&&!picker.hidden);
-   picker.inert=true;
-   picker.hidden=true;
-   $(buttonId).setAttribute('aria-expanded','false');
+  if(!activePicker)return;
+  const [id,trigger]=dockPickers[activePicker];
+  activePicker=null;
+  if(restoreFocus)$('settingsButton').focus({preventScroll:true});
+  $(id).inert=true;
+  $(id).hidden=true;
+  $(trigger).setAttribute('aria-expanded','false');
+  $('settingsButton').setAttribute('aria-expanded','false');
+  settingsSheet.inert=true;
+  settingsSheet.classList.remove('is-open');
+  if(linger){
+   const exits=settingsSheet.getAnimations?.()||[];
+   Promise.allSettled(exits.map(effect=>effect.finished)).then(()=>{
+    if(!dockPickerOpen()&&$('scrim').hidden)visual.setSettingsOpen(false);
+   });
   }
-  if(restoreFocus&&open)$('settingsButton').focus();
   if(linger&&playing){scheduleTransportTuck(6500);resetIdle();}
  }
  function toggleDockPicker(type,preferredFocus=null){
-  const pair=dockPickers[type];
-  if(!pair)return;
-  revealTransport({temporary:false});
-  const [id,buttonId]=pair,root=$(id),opening=root.hidden;
-  closeDockPickers({linger:false});
-  if(opening){
-   root.inert=false;
-   root.hidden=false;
-   $('settingsButton').setAttribute('aria-expanded','true');
-   $(buttonId).setAttribute('aria-expanded','true');
+  if(!dockPickers[type])return;
+  if(activePicker===type){closeDockPickers({restoreFocus:true});return;}
+  const previous=activePicker;
+  const [id,trigger]=dockPickers[type],page=$(id);
+  if(!previous){
+   revealTransport({temporary:false});
+   visual.setSettingsOpen(true);
    updateDockLayout();
-   // Retain the page position while revealing the current choice in short pickers.
-   const selected=preferredFocus||root.querySelector('button[aria-pressed=true]')||focusables(root).find(el=>!el.matches('.settings-back'));
-   if(selected){
-    selected.focus({preventScroll:true});
-    const item=selected.getBoundingClientRect(),bounds=root.getBoundingClientRect();
-    if(item.top<bounds.top+4)root.scrollTop+=item.top-bounds.top-4;
-    else if(item.bottom>bounds.bottom-4)root.scrollTop+=item.bottom-bounds.bottom+4;
-   }
-  }else if(playing){
-   scheduleTransportTuck(6500);
-   resetIdle();
+  }else{
+   const [oldId,oldTrigger]=dockPickers[previous];
+   $(oldId).inert=true;
+   $(oldId).hidden=true;
+   $(oldTrigger).setAttribute('aria-expanded','false');
+  }
+  activePicker=type;
+  settingsSheet.inert=false;
+  settingsSheet.classList.add('is-open');
+  page.hidden=false;
+  page.inert=false;
+  $('settingsButton').setAttribute('aria-expanded','true');
+  $(trigger).setAttribute('aria-expanded','true');
+  const target=preferredFocus||page.querySelector('button');
+  if(!preferredFocus)page.scrollTop=0;
+  target?.focus({preventScroll:true});
+  if(preferredFocus){
+   const item=target.getBoundingClientRect(),bounds=page.getBoundingClientRect();
+   if(item.top<bounds.top)page.scrollTop+=item.top-bounds.top;
+   else if(item.bottom>bounds.bottom)page.scrollTop+=item.bottom-bounds.bottom;
   }
  }
- // Pointer and standard keyboard bindings; no hovering is required to expose actions.
  function backToSettings(){
-  const child=Object.values(dockPickers).find(([id])=>!$(id).hidden);
-  toggleDockPicker('settings',child?$(child[1]):null);
+  if(activePicker&&activePicker!=='settings')toggleDockPicker('settings',$(dockPickers[activePicker][1]));
  }
  $$('.settings-back').forEach(button=>button.onclick=backToSettings);
  $('settingsButton').onclick=()=>{
   if(dockPickerOpen())closeDockPickers({restoreFocus:true});
   else toggleDockPicker('settings');
  };
- $('playButton').onclick=togglePlay;$('stagePlay').onclick=togglePlay;$('routeQuick').onclick=()=>toggleDockPicker('route');$('saveQuick').onclick=()=>openPanel('sessions');$('timerButton').onclick=()=>toggleDockPicker('timer');$('scienceButton').onclick=()=>openPanel('about');$('dockControls').onclick=()=>openPanel('tune');$('soundQuickButton').onclick=()=>toggleDockPicker('sound');$('musicQuickButton').onclick=()=>toggleDockPicker('music');$('sceneQuickButton').onclick=()=>toggleDockPicker('scene');$('colorQuickButton').onclick=()=>toggleDockPicker('color');$('fullscreenQuick').onclick=fullscreen;$('quickNewView').onclick=randomView;$('transportPeek').onclick=()=>revealTransport();$('closePanel').onclick=closePanel;$('scrim').addEventListener('click',e=>{if(e.target===$('scrim'))closePanel();});document.addEventListener('pointerdown',e=>{if(!dockPickerOpen())return;const inside=Object.values(dockPickers).some(([id,buttonId])=>!$(id).hidden&&($(id).contains(e.target)||$(buttonId).contains(e.target)));if(!inside&&!$('settingsButton').contains(e.target))closeDockPickers();});
+ $('playButton').onclick=togglePlay;$('stagePlay').onclick=togglePlay;$('routeQuick').onclick=()=>toggleDockPicker('route');$('saveQuick').onclick=()=>openPanel('sessions');$('timerButton').onclick=()=>toggleDockPicker('timer');$('scienceButton').onclick=()=>openPanel('about');$('dockControls').onclick=()=>openPanel('tune');$('soundQuickButton').onclick=()=>toggleDockPicker('sound');$('musicQuickButton').onclick=()=>toggleDockPicker('music');$('sceneQuickButton').onclick=()=>toggleDockPicker('scene');$('colorQuickButton').onclick=()=>toggleDockPicker('color');$('fullscreenQuick').onclick=fullscreen;$('quickNewView').onclick=randomView;$('transportPeek').onclick=()=>revealTransport();$('closePanel').onclick=closePanel;$('scrim').addEventListener('click',e=>{if(e.target===$('scrim'))closePanel();});document.addEventListener('pointerdown',e=>{
+  if(dockPickerOpen()&&!settingsSheet.contains(e.target)&&!$('settingsButton').contains(e.target))closeDockPickers();
+ });
  $$('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab,true,true));$$('[data-preset]').forEach(b=>b.onclick=()=>setPreset(b.dataset.preset));$$('[data-route]').forEach(b=>b.onclick=()=>change({route:b.dataset.route}));$$('[data-theme]').forEach(b=>b.onclick=()=>change({theme:b.dataset.theme}));$$('[data-scene]').forEach(b=>b.onclick=()=>change({scene:b.dataset.scene}));$$('[data-hz]').forEach(b=>b.onclick=()=>change({hz:+b.dataset.hz,beats:true}));$$('[data-timer]').forEach(b=>b.onclick=()=>setTimer(+b.dataset.timer));
  $$('[data-setting]').forEach(el=>el.oninput=()=>change({[el.dataset.setting]:+el.value}));$('beatsEnabled').onchange=()=>change({beats:$('beatsEnabled').checked});$('beatHz').oninput=()=>change({hz:+$('beatHz').value});$('exactHz').onchange=()=>change({hz:parseFloat($('exactHz').value)||state.hz});$('carrier').onchange=()=>change({carrier:parseFloat($('carrier').value)||state.carrier});
  for(const id of ['masterVolume','masterPanel'])$(id).oninput=()=>{muted=false;change({master:+$(id).value});};$('muteButton').onclick=()=>{if(state.master>0){lastMaster=state.master;muted=true;change({master:0});}else{muted=false;change({master:lastMaster||35});}};
  ['score','noiseType','musicSource','track'].forEach(k=>$(k).onchange=()=>change({[k]:$(k).value}));['autoMix','eco','breathing','keepAwake','blackout'].forEach(k=>$(k).onchange=()=>change({[k]:$(k).checked}));$('nextTrack').onclick=()=>{const ids=Object.keys(UT_TRACKS);change({track:ids[(ids.indexOf(state.track)+1)%ids.length]});};
  for(const side of ['Left','Right'])$('test'+side).onclick=async()=>{if(busy||audio.testBusy)return;if(state.master===0){toast('Raise the master volume to hear the ear test.');return;}busy=true;try{await ensureAudio();audio.liveSettings=effectiveAudioSettings();toast(side+' ear test · a quiet tone for less than one second');await audio.testChannel(side.toLowerCase());}catch(e){toast(e.message||'The channel test could not start.');}finally{busy=false;}};
- $('newScene').onclick=randomView;$('tvButton').onclick=()=>setCinema(!cinema);$('enterTv').onclick=()=>{const next=!cinema;closePanel();setCinema(next);};$('fullscreenButton').onclick=()=>{closePanel();if(!cinema)setCinema(true);fullscreen();};$('endSession').onclick=()=>finishSession(false);$('saveMix').onclick=saveMix;$('mixName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveMix();}};$('shareMix').onclick=shareMix;$('exportSettings').onclick=()=>downloadable('undertone-backup.json',JSON.stringify({version:1,settings:state,saved,history},null,2),'application/json');$('importSettings').onclick=()=>$('importFile').click();$('importFile').onchange=()=>importBackup($('importFile').files[0]);$('installApp').onclick=install;$('installQuick').onclick=install;
+ $('tvButton').onclick=()=>setCinema(!cinema);$('enterTv').onclick=()=>{const next=!cinema;closePanel();setCinema(next);};$('fullscreenButton').onclick=()=>{closePanel();if(!cinema)setCinema(true);fullscreen();};$('endSession').onclick=()=>finishSession(false);$('saveMix').onclick=saveMix;$('mixName').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();saveMix();}};$('shareMix').onclick=shareMix;$('exportSettings').onclick=()=>downloadable('undertone-backup.json',JSON.stringify({version:1,settings:state,saved,history},null,2),'application/json');$('importSettings').onclick=()=>$('importFile').click();$('importFile').onchange=()=>importBackup($('importFile').files[0]);$('installApp').onclick=install;$('installQuick').onclick=install;
  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('installDescription').textContent='Install Undertone for a dedicated app window and quick access. Your mixes stay on this device.';});window.addEventListener('appinstalled',()=>toast('Undertone installed.'));
  ['pointerdown','pointermove','touchstart'].forEach(ev=>window.addEventListener(ev,()=>{if(cinema)wakeUI();},{passive:true}));
  $('transportDock').addEventListener('pointerenter',()=>revealTransport({temporary:false}));$('transportDock').addEventListener('pointerleave',()=>{if(playing)scheduleTransportTuck(3200);});$('transportDock').addEventListener('focusin',()=>revealTransport({temporary:false}));$('transportDock').addEventListener('focusout',e=>{if(!$('transportDock').contains(e.relatedTarget)&&playing)scheduleTransportTuck(4000);});$('transportDock').addEventListener('pointerdown',()=>{if(playing)scheduleTransportTuck(8000);});$('transportPeek').addEventListener('pointerenter',()=>revealTransport());
  const focusables=root=>Array.from(root.querySelectorAll('button:not([disabled]),a[href],input:not([type=hidden]):not([disabled]),select:not([disabled]),summary,[tabindex="0"]')).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&!el.closest('[hidden]')&&!el.closest('[inert]'));
  function spatialMove(direction){const root=$('scrim').hidden?$('shell'):$('panel'),els=focusables(root),current=document.activeElement;if(!els.length)return;if(!els.includes(current)){(cinema?$('playButton'):els[0]).focus();return;}const r=current.getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;let best=null,score=Infinity;for(const el of els){if(el===current)continue;const b=el.getBoundingClientRect(),dx=b.x+b.width/2-cx,dy=b.y+b.height/2-cy;const primary=direction==='ArrowRight'?dx:direction==='ArrowLeft'?-dx:direction==='ArrowDown'?dy:-dy;const secondary=direction==='ArrowRight'||direction==='ArrowLeft'?Math.abs(dy):Math.abs(dx);if(primary<3)continue;const overlap=direction==='ArrowRight'||direction==='ArrowLeft'?b.bottom>r.top&&b.top<r.bottom:b.right>r.left&&b.left<r.right;const value=primary+secondary*3+(overlap?0:150);if(value<score){score=value;best=el;}}if(best){best.focus();best.scrollIntoView({block:'nearest',inline:'nearest'});}}
- document.addEventListener('keydown',e=>{let key=e.key;if(e.keyCode===10009||e.keyCode===461)key='Escape';if(e.keyCode===10252||key==='MediaPlayPause'){e.preventDefault();togglePlay();return;}if(e.keyCode===415||key==='MediaPlay'){e.preventDefault();if(!playing)togglePlay();return;}if(e.keyCode===19||key==='MediaPause'){e.preventDefault();if(playing)togglePlay();return;}if(key==='Escape'){if(dockPickerOpen()){e.preventDefault();if($('settingsPicker').hidden)backToSettings();else closeDockPickers({restoreFocus:true});}else if(!$('scrim').hidden){e.preventDefault();closePanel();}else if(cinema){e.preventDefault();setCinema(false);}return;}
+ document.addEventListener('keydown',e=>{let key=e.key;if(e.keyCode===10009||e.keyCode===461)key='Escape';if(e.keyCode===10252||key==='MediaPlayPause'){e.preventDefault();togglePlay();return;}if(e.keyCode===415||key==='MediaPlay'){e.preventDefault();if(!playing)togglePlay();return;}if(e.keyCode===19||key==='MediaPause'){e.preventDefault();if(playing)togglePlay();return;}if(key==='Escape'){if(dockPickerOpen()){e.preventDefault();if(activePicker!=='settings')backToSettings();else closeDockPickers({restoreFocus:true});}else if(!$('scrim').hidden){e.preventDefault();closePanel();}else if(cinema){e.preventDefault();setCinema(false);}return;}
   if(cinema&&document.body.classList.contains('idle')){wakeUI();if(!$('scrim').hidden)return;e.preventDefault();$('playButton').focus();return;}if(cinema)resetIdle();const target=e.target,typing=target.tagName==='TEXTAREA'||target.tagName==='INPUT'&&target.type!=='range'&&target.type!=='checkbox'||target.isContentEditable;
   if(key==='Tab'&&!$('scrim').hidden){const els=focusables($('panel'));if(e.shiftKey&&target===els[0]){e.preventDefault();els[els.length-1].focus();}else if(!e.shiftKey&&target===els[els.length-1]){e.preventDefault();els[0].focus();}return;}
   if(typing||target.tagName==='SELECT')return;

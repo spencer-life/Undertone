@@ -57,7 +57,7 @@ audit_overflow() {
   echo "==> Responsive overflow audit: $name ($width x $height)"
   agent-browser --session "$SESSION" set viewport "$width" "$height" >/dev/null
   agent-browser --session "$SESSION" wait 600
-  agent-browser --session "$SESSION" eval '(()=>{
+  agent-browser --session "$SESSION" eval '(async()=>{
     const tol=2;
     const visible=(el)=>{
       const style=getComputedStyle(el);
@@ -78,22 +78,28 @@ audit_overflow() {
       if(r.left<-tol||r.right>innerWidth+tol) issues.push({type:"viewport-child",element:name(el),left:r.left,right:r.right,innerWidth});
     }
     const hero=document.querySelector("#stageCenter");
-    if(visible(hero)&&getComputedStyle(hero).opacity!=="0"&&hero.getBoundingClientRect().bottom>dr.top-8) issues.push({type:"hero-dock-overlap",heroBottom:hero.getBoundingClientRect().bottom,dockTop:dr.top});
+    if(visible(hero)&&getComputedStyle(hero).opacity!=="0"){
+      const r=hero.getBoundingClientRect();
+      if(r.right>dr.left-8&&r.left<dr.right+8&&r.bottom>dr.top-8&&r.top<dr.bottom+8)issues.push({type:"hero-dock-overlap",heroRight:r.right,heroBottom:r.bottom,dockTop:dr.top});
+    }
     const pickerBounds=[];
-    for(const picker of document.querySelectorAll(".dock-picker")){
-      const wasHidden=picker.hidden;
-      const oldAnimation=picker.style.animation;
-      picker.style.animation="none";
-      picker.hidden=false;
+    const sheet=document.getElementById("settingsSheet"),toggle=document.getElementById("settingsButton");
+    const settled=()=>Promise.allSettled(sheet.getAnimations({subtree:true}).map(animation=>animation.finished));
+    toggle.click();
+    for(const trigger of [null,"soundQuickButton","musicQuickButton","sceneQuickButton","colorQuickButton","timerButton","routeQuick"]){
+      if(trigger)document.getElementById(trigger).click();
+      await settled();
+      const picker=sheet.querySelector(".dock-picker:not([hidden])");
       const r=picker.getBoundingClientRect();
       pickerBounds.push({id:picker.id,left:r.left,right:r.right,top:r.top,bottom:r.bottom});
       if(picker.scrollWidth>picker.clientWidth+tol) issues.push({type:"picker-content-width",id:picker.id,scrollWidth:picker.scrollWidth,clientWidth:picker.clientWidth});
       if(r.left<-tol||r.right>innerWidth+tol||r.top<-tol||r.bottom>innerHeight+tol) issues.push({type:"picker-viewport",id:picker.id,left:r.left,right:r.right,top:r.top,bottom:r.bottom,innerWidth,innerHeight});
       const overlap=Math.min(r.bottom,dr.bottom)-Math.max(r.top,dr.top);
       if(overlap>tol) issues.push({type:"picker-dock-overlap",id:picker.id,overlap,dockTop:dr.top,pickerBottom:r.bottom});
-      picker.hidden=wasHidden;
-      picker.style.animation=oldAnimation;
+      if(trigger)picker.querySelector(".settings-back").click();
     }
+    toggle.click();
+    await settled();
     const result={viewport:{width:innerWidth,height:innerHeight},dock:{left:dr.left,right:dr.right,top:dr.top,bottom:dr.bottom,clientWidth:dock.clientWidth,scrollWidth:dock.scrollWidth},pickerBounds,issues};
     if(issues.length) throw new Error("Responsive overflow: "+JSON.stringify(result));
     return JSON.stringify(result);
@@ -143,6 +149,33 @@ run_a11y "main"
 agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" wait 300
 run_a11y "settings"
+agent-browser --session "$SESSION" eval '(async()=>{
+  const get=id=>document.getElementById(id);
+  const sheet=get("settingsSheet");
+  const bounds=sheet.getBoundingClientRect();
+  const back=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+  const checkFocus=id=>{if(document.activeElement!==get(id))throw Error("Focus did not return to "+id);};
+  for(const [row,page] of [["sceneQuickButton","scenePicker"],["timerButton","timerPicker"],["soundQuickButton","soundPicker"]]){
+    get(row).click();
+    const active=get(page),next=sheet.getBoundingClientRect();
+    if(active.hidden||active.inert||!get("settingsPicker").inert||[...sheet.querySelectorAll(".dock-picker:not([inert])")].length!==1)
+      throw Error("Inactive settings page accepted input on "+page);
+    if(Math.abs(next.top-bounds.top)>1||Math.abs(next.width-bounds.width)>1)throw Error("Settings moved on "+page);
+    if(page==="scenePicker"){
+      const views=[...document.querySelectorAll("button")].filter(b=>b.textContent.trim()==="New view");
+      if(views.length!==1||!active.contains(views[0]))throw Error("New view must live in Scene settings");
+      const previous=window.undertoneDebug.state.seed;
+      views[0].click();
+      if(previous===window.undertoneDebug.state.seed)throw Error("New view did not change the scene seed");
+    }
+    back();checkFocus(row);
+  }
+  back();checkFocus("settingsButton");
+  get("settingsButton").click();
+  await new Promise(resolve=>setTimeout(resolve,220));
+  if(sheet.inert||get("settingsPicker").hidden)throw Error("Reopening during dismissal lost the settings page");
+  return true;
+})()' >/dev/null
 agent-browser --session "$SESSION" click "#settingsButton"
 
 for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQuickButton" "color:#colorQuickButton" "timer:#timerButton" "route:#routeQuick"; do

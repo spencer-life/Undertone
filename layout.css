@@ -42,8 +42,6 @@ body.cinema{overflow:hidden}
  body.cinema{overflow:hidden}
  .cinema .stage{height:100svh;min-height:100svh}
  .cinema .stage-top{left:14px;right:14px;top:14px}
- .cinema .stage-top #newScene{min-height:40px;padding:7px 10px;font-size:11px;gap:7px}
- .cinema .stage-top #newScene .icon{width:17px;height:17px}
  .cinema .stage-center{top:39%;padding:0 22px}
  .cinema .stage-center .state-line{font-size:10px;letter-spacing:.11em}
  .cinema .stage-center .large-number{font-size:58px}
@@ -170,18 +168,6 @@ button[aria-pressed=true].choice,
  box-shadow:inset 0 -2px color-mix(in srgb,var(--state-tint) 52%,transparent)
 }
 .tune-group[open]>summary{color:color-mix(in srgb,var(--text) 88%,var(--state-tint))}
-.dock-picker:not([hidden]){
- border-color:color-mix(in srgb,var(--line) 78%,var(--state-tint) 22%);
- animation:picker-enter 150ms cubic-bezier(.22,1,.36,1)
-}
-@keyframes picker-enter{from{opacity:.25;translate:0 4px}to{opacity:1;translate:0 0}}
-@supports (transition-behavior:allow-discrete){
- .dock-picker[data-dismiss][hidden]{opacity:0;translate:0 3px;pointer-events:none;transition:opacity 100ms ease-out,translate 100ms ease-out,display 100ms allow-discrete}
-}
-@media(prefers-reduced-motion:reduce){
- .dock-picker:not([hidden]){animation:none}
- .dock-picker[data-dismiss][hidden]{transition:none}
-}
 .cinema .stage-dock>*,
 .cinema .stage-dock .playback,
 .cinema .stage-dock .dock-visual-picks,
@@ -760,6 +746,31 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
  body:not(.panel-open) .toast{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 }
 
+/* The drawer and its scrim reverse from their current positions on interruption. */
+.scrim,.scrim.is-open{background:rgb(0 0 0 / .56)}
+.scrim{transition:opacity 130ms ease-out}
+.scrim.is-open{transition-duration:180ms}
+.scrim .panel{opacity:1;transform:translate3d(20px,0,0);transition:transform 130ms cubic-bezier(.4,0,.7,.5)}
+.scrim.is-open .panel{transform:none;transition:transform 180ms cubic-bezier(.22,1,.36,1)}
+@starting-style {
+ .scrim.is-open{opacity:0}
+ .scrim.is-open .panel{transform:translate3d(20px,0,0)}
+}
+.panel-scroll{overflow-x:hidden}
+.tune-group>summary::after{transition:transform 140ms cubic-bezier(.22,1,.36,1)}
+@supports (interpolate-size:allow-keywords) and selector(details::details-content) {
+ .tune-group{interpolate-size:allow-keywords}
+ .tune-group::details-content{
+  block-size:0;
+  overflow:clip;
+  transition:block-size 165ms cubic-bezier(.22,1,.36,1),content-visibility 165ms allow-discrete;
+ }
+ .tune-group[open]::details-content{block-size:auto}
+}
+@media(prefers-reduced-motion:reduce){
+ .tune-group::details-content{transition:none}
+}
+
 /* One persistent settings entry keeps the visual stage clear. */
 #transportDock.stage-dock{left:50%;right:auto;width:min(276px,calc(100% - 28px));transform:translateX(-50%);grid-template-columns:1fr 1fr;padding:7px 8px 10px;gap:6px;min-height:0;border-radius:20px}
 #transportDock .dock-action{grid-column:auto;grid-row:auto;flex-direction:row;height:46px;min-height:46px;gap:8px;font-size:14px}
@@ -770,7 +781,6 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
 .setting-row .setting-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;font-size:12px;color:var(--secondary);font-variant-numeric:tabular-nums}
 .setting-row #timerReadout:empty::before{content:"Off"}
 .settings-back{min-height:44px;margin-bottom:6px}
-#settingsPicker{width:min(370px,calc(100% - 24px));padding:8px;scrollbar-gutter:auto}
 #dockTimer{font-size:11px;font-variant-numeric:tabular-nums;color:var(--secondary)}
 #dockTimer:empty{display:none}
 
@@ -832,4 +842,95 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
   padding:0;
  }
  .stage[data-artwork="orbit"] .freq-note { display:none }
+}
+@media (max-width:690px) and (max-height:470px) and (min-aspect-ratio:3/2) {
+ .cinema .stage[data-artwork="orbit"] .stage-center {
+  grid-template-columns:minmax(0,1fr);
+  justify-items:start;
+  max-width:calc((100% - 320px) / 2 - 22px);
+  gap:1px;
+ }
+ .cinema .stage[data-artwork="orbit"] .state-line {
+  grid-column:1;grid-row:2;
+  border:0;padding:0;
+ }
+}
+
+/* The dock owns one surface. Only the page inside it moves on drill-down. */
+.settings-sheet {
+ position:fixed;
+ z-index:27;
+ left:50%;
+ bottom:var(--dock-clearance,90px);
+ width:min(420px,calc(100% - 24px));
+ height:min(380px,var(--picker-height,calc(100dvh - 110px)));
+ overflow:hidden;
+ contain:layout paint;
+ border:1px solid var(--line);
+ border-radius:16px;
+ background:var(--bg2);
+ box-shadow:0 12px 40px #0006;
+ opacity:0;
+ transform:translate(-50%,6px);
+ visibility:hidden;
+ transition:opacity 100ms ease-out,transform 125ms cubic-bezier(.2,.8,.2,1),visibility 0s 125ms;
+}
+.settings-sheet.is-open {
+ visibility:visible;
+ opacity:1;
+ transform:translate(-50%,0);
+ transition:opacity 125ms ease-out,transform 160ms cubic-bezier(.22,1,.36,1);
+}
+.settings-sheet .dock-picker {
+ position:absolute;
+ inset:0;
+ width:auto;
+ max-height:none;
+ margin:0;
+ padding:12px;
+ border:0;
+ border-radius:0;
+ box-shadow:none;
+ backdrop-filter:none;
+ background:transparent;
+ scrollbar-gutter:auto;
+ transform:none;
+ transition:opacity 125ms ease-out,transform 165ms cubic-bezier(.22,1,.36,1);
+}
+.settings-sheet #settingsPicker {padding:10px}
+.settings-sheet .dock-picker[hidden] {
+ display:block!important;
+ visibility:hidden;
+ opacity:0;
+ pointer-events:none;
+ transform:translateX(16px);
+ transition:opacity 90ms ease-out,transform 150ms cubic-bezier(.22,1,.36,1),visibility 0s 150ms;
+}
+.settings-sheet #settingsPicker[hidden] {transform:translateX(-16px)}
+.settings-sheet:not(.is-open) .dock-picker[hidden],.settings-sheet:not(.is-open) #settingsPicker[hidden] {transform:none}
+.settings-sheet .dock-picker-head {
+ display:grid;
+ grid-template-columns:44px minmax(0,1fr) auto;
+ align-items:center;
+ gap:8px;
+ min-height:44px;
+ margin:0 0 12px;
+}
+.settings-sheet .settings-back {
+ width:44px;
+ height:44px;
+ margin:0;
+ padding:0;
+ justify-content:center;
+}
+.settings-sheet .settings-back .icon {width:18px;height:18px}
+.settings-sheet .dock-picker-head>.small {grid-column:2/-1;margin-top:-4px}
+.settings-sheet .picker-inline-row {grid-template-columns:minmax(0,1fr)}
+.settings-sheet .frequency-picker-options {flex-wrap:wrap}
+.settings-sheet .scene-picker-options,.settings-sheet .color-picker-options {grid-template-columns:repeat(2,minmax(0,1fr))}
+.settings-sheet .quick-timer-options {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.settings-sheet .quick-timer-options button {min-height:48px}
+@media(prefers-reduced-motion:reduce){
+ .settings-sheet,.settings-sheet.is-open,
+ .settings-sheet .dock-picker,.settings-sheet .dock-picker[hidden],.settings-sheet #settingsPicker {transition:none}
 }

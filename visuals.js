@@ -21,7 +21,7 @@ class UndertoneVisuals {
   this.audioState={energy:0,bass:0,mid:0,high:0,pulse:0};
   this.audioBaseline=0;
   this.canvasFrame={time:0,viewport:{width:0,height:0,dpr:1},seed:604,palette:null,motion:0,brightness:1,reducedMotion:false,audio:this.audioState};
-  this.lastPaint=null; this.nextPaint=0; this.frameId=null; this.suspended=false;
+  this.lastPaint=null; this.nextPaint=0; this.frameId=null; this.suspended=false; this.settingsOpen=false;
   this.energy=0; this.dirty=true; this.activeScene=null;
   this.frame=this.frame.bind(this);
   this.invalidate=this.invalidate.bind(this);
@@ -106,6 +106,15 @@ class UndertoneVisuals {
   if(this.frameId!=null)cancelAnimationFrame(this.frameId);
   this.frameId=null;this.lastPaint=null;this.nextPaint=0;
  }
+ setSettingsOpen(open){
+  if(this.settingsOpen===open)return;
+  this.settingsOpen=open;
+  this.pauseFrames();
+  // Keep the displayed frame during navigation. Preview changes and pending
+  // renderer initialization can still request a single frame through invalidate().
+  const resume=!open&&this.settings().motion!==0&&!this.reduced.matches;
+  if(this.dirty||resume)this.invalidate();
+ }
  invalidate(){
   this.dirty=true;
   const s=this.settings();
@@ -123,7 +132,8 @@ class UndertoneVisuals {
   this.frameId=null;
   const s=this.settings();
   if(this.suspended||document.hidden||s.blackout){this.pauseFrames();return;}
-  const still=s.motion===0||this.reduced.matches;
+  const reduced=s.motion===0||this.reduced.matches;
+  const still=reduced||this.settingsOpen;
   if(!still)this.queueFrame();
   if(!this.dirty&&(still||ms+.5<this.nextPaint))return;
   this.dirty=false;
@@ -135,9 +145,9 @@ class UndertoneVisuals {
   const paintDt=this.lastPaint===null?0:Math.min(Math.max(0,(ms-this.lastPaint)/1000),.2);
   const dt=Math.min(paintDt,.1);this.lastPaint=ms;
   let audio=this.audioState;
-  if(still){
+  if(reduced){
    audio.energy=0;audio.bass=0;audio.mid=0;audio.high=0;audio.pulse=0;this.audioBaseline=0;
-  }else{
+  }else if(!this.settingsOpen){
    audio=this.updateAudio(this.audio(),dt);
    this.time+=dt*this.motionRate(s,audio);
   }
