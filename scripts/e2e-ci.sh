@@ -193,10 +193,21 @@ for spec in "sound:#soundQuickButton" "scene:#sceneQuickButton" "timer:#timerBut
   agent-browser --session "$SESSION" click "#settingsButton"
 done
 
+# Scroll the inner settings page as a listener would before clicking a lower row.
+click_picker_option() {
+  local selector="$1"
+  agent-browser --session "$SESSION" eval "(async () => {
+    const option = document.querySelector('$selector');
+    await Promise.allSettled(document.getElementById('settingsSheet').getAnimations({subtree:true}).map(a => a.finished));
+    option.scrollIntoView({block:'center', behavior:'instant'});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  })()" >/dev/null
+  agent-browser --session "$SESSION" click "$selector"
+}
 echo "==> Palette changes do not tint application chrome"
 agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#sceneQuickButton"
-agent-browser --session "$SESSION" click '#scenePicker [data-theme="moss"]'
+click_picker_option '#scenePicker [data-theme="moss"]'
 CHROME_BG="$(agent-browser --session "$SESSION" eval 'getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()' | tail -1 | tr -d '"\r')"
 CHROME_SURFACE="$(agent-browser --session "$SESSION" eval 'getComputedStyle(document.documentElement).getPropertyValue("--surface").trim()' | tail -1 | tr -d '"\r')"
 THEME_COLOR="$(agent-browser --session "$SESSION" eval 'document.querySelector("meta[name=theme-color]").content' | tail -1 | tr -d '"\r')"
@@ -205,14 +216,14 @@ if [[ "$THEME_STATE" != "moss" || "$CHROME_BG" != "#151516" || "$CHROME_SURFACE"
   echo "Palette leaked into UI chrome: theme=$THEME_STATE bg=$CHROME_BG surface=$CHROME_SURFACE meta=$THEME_COLOR"
   exit 1
 fi
-agent-browser --session "$SESSION" click '#scenePicker [data-theme="mono"]'
+click_picker_option '#scenePicker [data-theme="mono"]'
 agent-browser --session "$SESSION" click "#settingsButton"
 
 echo "==> Quick-control behavior"
 agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#soundQuickButton"
 agent-browser --session "$SESSION" select '#soundPicker #soundtrack' 'generated/felt'
-agent-browser --session "$SESSION" click '#soundPicker [data-preset="focus"]'
+click_picker_option '#soundPicker [data-preset="focus"]'
 MODE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.preset' | tail -1 | tr -d '"\r')"
 if [[ "$MODE" != "focus" ]]; then echo "Sound picker did not change mode"; exit 1; fi
 agent-browser --session "$SESSION" eval '(() => {
@@ -220,11 +231,11 @@ agent-browser --session "$SESSION" eval '(() => {
   if(musicSource!=="generated"||score!=="felt") throw Error("Mode change lost the selected soundtrack");
   return true;
 })()' >/dev/null
-agent-browser --session "$SESSION" click '#soundPicker [data-preset="soft"]'
-agent-browser --session "$SESSION" click '#soundPicker [data-route="speakers"]'
+click_picker_option '#soundPicker [data-preset="soft"]'
+click_picker_option '#soundPicker [data-route="speakers"]'
 ROUTE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.route' | tail -1 | tr -d '"\r')"
 if [[ "$ROUTE" != "speakers" ]]; then echo "Sound picker did not switch route"; exit 1; fi
-agent-browser --session "$SESSION" click '#soundPicker [data-route="headphones"]'
+click_picker_option '#soundPicker [data-route="headphones"]'
 agent-browser --session "$SESSION" click "#settingsButton"
 
 agent-browser --session "$SESSION" click "#settingsButton"
