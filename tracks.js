@@ -79,7 +79,17 @@ class UndertoneTrackPlayer {
   catch(_){if(epoch!==this._autoEpoch||this._destroyed||!this._autoEnabled||!this._playing)return;const active=this._active,duration=active&&active.loaded&&active.loaded.playable.duration;if(!active||!Number.isFinite(duration)||duration<=0)return;const elapsed=Math.max(0,this.ctx.currentTime-active.startedAt),lead=Math.min(AUTO_MIX_FADE_SECONDS,Math.max(.05,duration/2));this._autoRetryAt=active.startedAt+(Math.floor(elapsed/duration)+1)*duration+Math.max(.05,duration-lead);while(this._autoRetryAt<=this.ctx.currentTime+.025)this._autoRetryAt+=duration;this._scheduleAutoMix();}
  }
  async _openCache(){const api=typeof globalThis!=='undefined'?globalThis.caches:null;if(!api||typeof api.open!=='function')return null;try{return await api.open(TRACK_CACHE);}catch(_){return null;}}
- async _getResponse(url,signal){const cache=await this._openCache();if(cache){try{const cached=await cache.match(url);if(cached){this.offline=true;this.offlineAvailable=true;return{response:cached,cache,fromCache:true};}}catch(_){} }this.offline=false;this.offlineAvailable=false;const response=await globalThis.fetch(url,signal?{signal}:undefined);return{response,cache,fromCache:false};}
+ async _getResponse(url,signal){
+  const cache=await this._openCache();
+  if(cache){
+   try{
+    const cached=await cache.match(url);
+    if(cached)return {response:cached,cache,fromCache:true};
+   }catch{}
+  }
+  const response=await globalThis.fetch(url,signal?{signal}:undefined);
+  return {response,cache,fromCache:false};
+ }
  async load(track,options={}){
   this._validateTrack(track);if(this._destroyed)throw new Error('The track player has been destroyed.');
   const automatic=!!(options&&options._auto),autoEpoch=automatic?options._autoEpoch:null;if(automatic&&(autoEpoch!==this._autoEpoch||!this._autoEnabled||!this._playing))return null;if(!automatic){this._autoEpoch++;this._clearAutoTimer();this._autoRetryAt=null;}
@@ -93,6 +103,8 @@ class UndertoneTrackPlayer {
    let decoded,cacheCandidate;
    while(true){
     if(generation!==this._generation)return null;
+    this.offline=fromCache;
+    this.offlineAvailable=fromCache;
     try{
      if(!response?.ok)throw new Error(`Could not load track (${response?response.status:'network error'}).`);
      const sizeError='This track is larger than the 80 MiB browser limit.';

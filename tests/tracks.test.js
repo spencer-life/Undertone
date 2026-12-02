@@ -62,6 +62,33 @@ test('caches only successfully decoded tracks and loads the cache before network
   try{const first=new UndertoneTrackPlayer(ctx,ctx.destination);ctx.decodeQueue.push(decoded());await first.load(descriptor('safe-space'));assert.equal(fetches,1);assert.equal(entries.size,1);assert.equal(first.offlineAvailable,true);const secondContext=new Context();secondContext.decodeQueue.push(decoded());const second=new UndertoneTrackPlayer(secondContext,secondContext.destination);await second.load(descriptor('safe-space'));assert.equal(fetches,1,'cache hit unexpectedly fetched');assert.equal(second.offline,true);const failingCache={async match(){return null;},async put(){throw new Error('quota');}};global.caches={open:async()=>failingCache};const thirdContext=new Context();thirdContext.decodeQueue.push(decoded());const third=new UndertoneTrackPlayer(thirdContext,thirdContext.destination);await third.load(descriptor('other'));assert.equal(third.offlineAvailable,false);assert.equal(third.currentTrack.id,'other');}finally{global.fetch=oldFetch;global.caches=oldCaches;}
 });
 
+test('a canceled cache hit cannot change the current recording’s offline status',async t=>{
+  const oldCaches=global.caches;
+  t.after(()=>{global.caches=oldCaches;});
+  const older=descriptor('older'), current=descriptor('current');
+  const lookupStarted=Promise.withResolvers(), delayedHit=Promise.withResolvers();
+  global.caches={open:async()=>({
+    match(url){
+      if(url!==older.url)return null;
+      lookupStarted.resolve();
+      return delayedHit.promise;
+    },
+    async put(){throw new Error('Cache quota exceeded');}
+  })};
+  const ctx=new Context(),player=new UndertoneTrackPlayer(ctx,ctx.destination);
+  const pending=player.load(older);
+  await lookupStarted.promise;
+  ctx.decodeQueue.push(decoded());
+  await player.load(current);
+  assert.equal(player.offlineAvailable,false);
+
+  delayedHit.resolve(response());
+  assert.equal(await pending,null);
+  assert.equal(player.currentTrack.id,current.id);
+  assert.equal(player.offline,false);
+  assert.equal(player.offlineAvailable,false);
+});
+
 test('stores the decoded download as a clean FLAC response for offline playback',async t=>{
   const track=descriptor('detached'), expected=Uint8Array.of(102,76,97,67,0,17,246);
   const oldCaches=global.caches;
