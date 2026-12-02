@@ -62,14 +62,59 @@ test('caches only successfully decoded tracks and loads the cache before network
   try{const first=new UndertoneTrackPlayer(ctx,ctx.destination);ctx.decodeQueue.push(decoded());await first.load(descriptor('safe-space'));assert.equal(fetches,1);assert.equal(entries.size,1);assert.equal(first.offlineAvailable,true);const secondContext=new Context();secondContext.decodeQueue.push(decoded());const second=new UndertoneTrackPlayer(secondContext,secondContext.destination);await second.load(descriptor('safe-space'));assert.equal(fetches,1,'cache hit unexpectedly fetched');assert.equal(second.offline,true);const failingCache={async match(){return null;},async put(){throw new Error('quota');}};global.caches={open:async()=>failingCache};const thirdContext=new Context();thirdContext.decodeQueue.push(decoded());const third=new UndertoneTrackPlayer(thirdContext,thirdContext.destination);await third.load(descriptor('other'));assert.equal(third.offlineAvailable,false);assert.equal(third.currentTrack.id,'other');}finally{global.fetch=oldFetch;global.caches=oldCaches;}
 });
 
-test('cache write uses the pre-decode byte length when decode detaches its input',async()=>{
-  const oldFetch=global.fetch,oldCaches=global.caches,entries=new Map(),cache={async match(url){return entries.get(url)||null;},async put(url,value){entries.set(url,value);}};global.caches={open:async()=>cache};global.fetch=async()=>response(new ArrayBuffer(2048));
-  try{const ctx=new DetachingContext();ctx.decodeQueue.push(decoded());const player=new UndertoneTrackPlayer(ctx,ctx.destination);await player.load(descriptor('detached'));assert.equal(entries.size,1);assert.equal(player.offlineAvailable,true);}finally{global.fetch=oldFetch;global.caches=oldCaches;}
+test('stores the decoded download as a clean FLAC response for offline playback',async t=>{
+  const track=descriptor('detached'), expected=Uint8Array.of(102,76,97,67,0,17,246);
+  const oldCaches=global.caches;
+  t.after(()=>{global.caches=oldCaches;});
+  let stored;
+  global.caches={open:async()=>({
+    async match(url){return url===track.url && stored?.clone();},
+    async put(url,value){
+      if(value.headers.get('vary')==='*') throw new TypeError('Uncacheable response');
+      assert.equal(url,track.url);
+      stored=value;
+    }
+  })};
+  global.fetch=async()=>new Response(expected,{headers:{Vary:'*'}});
+  const ctx=new DetachingContext();
+  ctx.decodeQueue.push(decoded());
+  const first=new UndertoneTrackPlayer(ctx,ctx.destination);
+  await first.load(track);
+  assert.equal(first.offlineAvailable,true);
+  assert.equal(stored.status,200);
+  assert.equal(stored.headers.get('content-type'),'audio/flac');
+  assert.deepEqual(new Uint8Array(await stored.clone().arrayBuffer()),expected);
+
+  global.fetch=async()=>{throw new Error('Network disconnected');};
+  const offlineContext=new DetachingContext();
+  offlineContext.decodeQueue.push(decoded());
+  const offline=new UndertoneTrackPlayer(offlineContext,offlineContext.destination);
+  await offline.load(track);
+  assert.equal(offline.offline,true);
+  assert.equal(await offline.play(),true);
 });
 
 test('repairs a corrupt cache entry and clears offline availability when repair fails',async()=>{
   const oldFetch=global.fetch,oldCaches=global.caches,entries=new Map(),cache={async match(url){return entries.get(url)||null;},async put(url,value){entries.set(url,value);}};let fetches=0;global.caches={open:async()=>cache};global.fetch=async()=>{fetches++;return response(new ArrayBuffer(2048));};
   try{const firstContext=new Context();firstContext.decodeQueue.push(decoded());const first=new UndertoneTrackPlayer(firstContext,firstContext.destination);await first.load(descriptor('repair'));const url='https://example.test/repair.flac',corrupt=response(new ArrayBuffer(1));entries.set(url,corrupt);const repairContext=new Context();repairContext.decodeQueue.push(new Error('corrupt cache'),decoded());const repaired=new UndertoneTrackPlayer(repairContext,repairContext.destination);await repaired.load(descriptor('repair'));assert.equal(fetches,2);assert.equal(repaired.offline,false);assert.equal(repaired.offlineAvailable,true);assert.notEqual(entries.get(url),corrupt);entries.set(url,corrupt);global.fetch=async()=>response(new ArrayBuffer(16),503);const failedContext=new Context();failedContext.decodeQueue.push(new Error('corrupt cache'));const failed=new UndertoneTrackPlayer(failedContext,failedContext.destination);await assert.rejects(()=>failed.load(descriptor('repair')),/Could not load track/);assert.equal(failed.offline,false);assert.equal(failed.offlineAvailable,false);}finally{global.fetch=oldFetch;global.caches=oldCaches;}
+});
+
+test('an unreadable cached recording retries the network once with the file limit',async t=>{
+  const oldCaches=global.caches;
+  t.after(()=>{global.caches=oldCaches;});
+  const unreadable=response();
+  unreadable.arrayBuffer=async()=>{throw new TypeError('Cache read failed');};
+  global.caches={open:async()=>({match:async()=>unreadable})};
+  let requests=0;
+  global.fetch=async()=>{
+    requests++;
+    return {ok:true,headers:new Headers({'Content-Length':String(81*1024*1024)}),
+      arrayBuffer(){assert.fail('Oversized replacement should not be read');}};
+  };
+  const ctx=new Context(),player=new UndertoneTrackPlayer(ctx,ctx.destination);
+  await assert.rejects(()=>player.load(descriptor('unreadable')),/80 MiB/);
+  assert.equal(requests,1);
+  assert.equal(player.offlineAvailable,false);
 });
 
 test('rejects mono and oversized decoded tracks before playback',async()=>{
