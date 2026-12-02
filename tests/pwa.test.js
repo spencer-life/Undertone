@@ -4,7 +4,7 @@ const root=path.resolve(__dirname,'..');
 function serviceWorker({fetchImpl=async()=>'network',workerUrl='https://undertone.test/sw.js'}={}){
  const handlers={},deleted=[],added=[],reads=[],network=[],skipped=[],addedRequests=[],stored=new Map([['./index.html','cached-html']]);
  const cache={addAll:async assets=>{addedRequests.push(...assets);added.push(...assets.map(a=>typeof a==='string'?a:'./'+a.url.slice(new URL('./',workerUrl).href.length)));},put:async(key,value)=>stored.set(key,value),match:async key=>{reads.push(key);return stored.get(key);}};
- const context={URL,Request,caches:{open:async()=>cache,keys:async()=>['undertone-v3','undertone-v62','undertone-v63','unrelated-cache','undertone-library-v1'],delete:async key=>deleted.push(key)},fetch:async req=>{network.push(req);return fetchImpl(req);},self:{location:{origin:new URL(workerUrl).origin,href:workerUrl},skipWaiting:async()=>skipped.push(true),clients:{claim:async()=>{}},addEventListener:(type,fn)=>handlers[type]=fn}};
+ const context={URL,Request,caches:{open:async()=>cache,keys:async()=>['undertone-v3','undertone-v63','undertone-v64','unrelated-cache','undertone-library-v1'],delete:async key=>deleted.push(key)},fetch:async req=>{network.push(req);return fetchImpl(req);},self:{location:{origin:new URL(workerUrl).origin,href:workerUrl},skipWaiting:async()=>skipped.push(true),clients:{claim:async()=>{}},addEventListener:(type,fn)=>handlers[type]=fn}};
  vm.runInNewContext(fs.readFileSync(path.join(root,'sw.js'),'utf8'),context);return {handlers,deleted,added,reads,network,stored,skipped,addedRequests};
 }
 test('PWA shell caches every app script/style and worklet before activation',async()=>{
@@ -21,7 +21,7 @@ test('the shell stylesheet compiles its Tailwind utilities alongside the scene a
  assert(!css.includes('@import'), 'packaged CSS must be self-contained offline');
 });
 test('activation removes only obsolete Undertone caches',async()=>{
- const sw=serviceWorker();let ready;sw.handlers.activate({waitUntil:p=>ready=p});await ready;assert.deepEqual(sw.deleted,['undertone-v3','undertone-v62']);
+ const sw=serviceWorker();let ready;sw.handlers.activate({waitUntil:p=>ready=p});await ready;assert.deepEqual(sw.deleted,['undertone-v3','undertone-v63']);
 });
 test('offline shell stays versioned; missing modules do not receive HTML',async()=>{
  const sw=serviceWorker();let response;sw.handlers.fetch({request:{method:'GET',mode:'navigate',url:'https://undertone.test/'},respondWith:p=>response=p});assert.equal(await response,'cached-html');assert.equal(sw.network.length,0);

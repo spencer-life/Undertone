@@ -87,17 +87,44 @@ class UndertoneTrackPlayer {
   if(this._loaded&&this._currentTrack&&this._currentTrack.id===track.id){this.loading=false;this._loadOrigin=null;if(hadPending)this._notify(this._playing?'playing':'ready');this._scheduleAutoMix();return this._currentTrack;}
   const controller=typeof AbortController==='function'?new AbortController():null;this._abort=controller;this._loadOrigin=automatic?'auto':'manual';this.loading=true;this.error=null;this._notify('loading');
   try{
-   let source=await this._getResponse(track.url,controller&&controller.signal);let response=source.response;if(generation!==this._generation)return null;if(!response||!response.ok)throw new Error(`Could not load track (${response?response.status:'network error'}).`);
-   let cacheCandidate=!source.fromCache&&response&&typeof response.clone==='function'?response.clone():null;
-   const advertised=Number(response.headers&&response.headers.get&&response.headers.get('content-length'));if(Number.isFinite(advertised)&&advertised>MAX_FILE_BYTES)throw new Error('This track is larger than the 80 MiB browser limit.');
-   let encoded=await response.arrayBuffer();if(generation!==this._generation)return null;let encodedLength=encoded.byteLength;if(encodedLength>MAX_FILE_BYTES)throw new Error('This track is larger than the 80 MiB browser limit.');
-   let decoded;try{decoded=await this.ctx.decodeAudioData(encoded);}catch(_){
-    if(source.fromCache){this.offline=false;this.offlineAvailable=false;response=await globalThis.fetch(track.url,controller?{signal:controller.signal}:undefined);if(!response||!response.ok)throw new Error(`Could not load track (${response?response.status:'network error'}).`);cacheCandidate=response&&typeof response.clone==='function'?response.clone():null;const retryBytes=await response.arrayBuffer();if(retryBytes.byteLength>MAX_FILE_BYTES)throw new Error('This track is larger than the 80 MiB browser limit.');encoded=retryBytes;encodedLength=retryBytes.byteLength;try{decoded=await this.ctx.decodeAudioData(retryBytes);source.fromCache=false;}catch(__){throw new Error('This browser could not decode the FLAC track. Try a browser with FLAC support or provide a compatible source.');}}
-    else throw new Error('This browser could not decode the FLAC track. Try a browser with FLAC support or provide a compatible source.');
+   const signal=controller?.signal;
+   const source=await this._getResponse(track.url,signal);
+   let {response,fromCache}=source;
+   let decoded,cacheCandidate;
+   while(true){
+    if(generation!==this._generation)return null;
+    try{
+     if(!response?.ok)throw new Error(`Could not load track (${response?response.status:'network error'}).`);
+     const sizeError='This track is larger than the 80 MiB browser limit.';
+     if(Number(response.headers?.get('content-length'))>MAX_FILE_BYTES)throw new Error(sizeError);
+     const encoded=await response.arrayBuffer();
+     if(generation!==this._generation)return null;
+     if(encoded.byteLength>MAX_FILE_BYTES)throw new Error(sizeError);
+     // Snapshot the bounded bytes before Web Audio detaches them. Transport
+     // headers and a cloned network stream are unnecessary for offline decoding.
+     if(!fromCache&&source.cache&&encoded.byteLength){
+      try{cacheCandidate=new Response(encoded,{headers:{'Content-Type':'audio/flac'}});}catch{/* Cache storage is optional. */}
+     }
+     try{decoded=await this.ctx.decodeAudioData(encoded);}
+     catch{throw new Error('This browser could not decode the FLAC track. Try a browser with FLAC support or provide a compatible source.');}
+     break;
+    }catch(error){
+     if(generation!==this._generation)return null;
+     if(!fromCache)throw error;
+     fromCache=false;
+     this.offline=false;
+     this.offlineAvailable=false;
+     response=await globalThis.fetch(track.url,{signal});
+    }
    }
    if(generation!==this._generation)return null;if(!decoded||decoded.numberOfChannels!==2)throw new Error('Undertone tracks must decode as stereo (two channels).');
    if(!decoded.length)throw new Error('The decoded track is empty.');const pcmBytes=decoded.numberOfChannels*decoded.length*4;if(pcmBytes>MAX_PCM_BYTES)throw new Error('This decoded track exceeds the 128 MiB PCM memory limit.');
-   if(!source.fromCache&&source.cache&&cacheCandidate&&encodedLength>0)try{await source.cache.put(track.url,cacheCandidate);this.offlineAvailable=true;}catch(_){this.offlineAvailable=false;}
+   if(cacheCandidate){
+    let stored=false;
+    try{await source.cache.put(track.url,cacheCandidate);stored=true;}catch{}
+    if(generation!==this._generation)return null;
+    this.offlineAvailable=stored;
+   }
    const playable=track.loop==='crossfade'?this._makeCrossfadeLoop(decoded,track.crossfadeSeconds):decoded;
    const loaded={track:{...track,duration:decoded.duration,sampleRate:decoded.sampleRate,channels:decoded.numberOfChannels},playable};
    if(generation!==this._generation)return null;
