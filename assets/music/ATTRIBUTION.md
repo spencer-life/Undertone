@@ -60,3 +60,33 @@ Retain this attribution file and the in-app artist/license links when distributi
   dynamics, live layers and optional inter-track crossfades alter playback.
 
 No endorsement by either addition's artist is implied.
+
+## License history for Lights and Moongate
+
+Tsorthan Grove’s original release notices credited Lights (October 10, 2024)
+and Moongate (February 20, 2025) under CC BY 4.0. On December 2, 2026 (UTC), both
+release pages linked below displayed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Undertone distributes these two recordings under the original CC BY 4.0 grant
+and retains the artist's attribution.
+
+## Lights
+
+**Lights by Tsorthan Grove — CC BY 4.0**
+
+- [Artist’s release](https://opengameart.org/content/lights)
+- [License](https://creativecommons.org/licenses/by/4.0/)
+- [Original loop file](https://opengameart.org/sites/default/files/lights_loop.flac)
+- Local file: `lights.flac` (76.8 seconds).
+- The artist supplied the loop as an unchanged 24-bit, 48 kHz stereo FLAC. Playback applies the selected volume, dynamics,
+  optional live layers and inter-track crossfades.
+
+## Moongate
+
+**Moongate by Tsorthan Grove — CC BY 4.0**
+
+- [Artist’s release](https://opengameart.org/content/moongate)
+- [License](https://creativecommons.org/licenses/by/4.0/)
+- [Original loop file](https://opengameart.org/sites/default/files/moongate_loop.flac)
+- Local file: `moongate.flac` (153.6 seconds).
+- The artist supplied the loop as an unchanged 24-bit, 48 kHz stereo FLAC. Playback applies the selected volume, dynamics,
+  optional live layers and inter-track crossfades.

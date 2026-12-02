@@ -12,9 +12,10 @@
     "check:orbit": "vgpu check gpu/orbit.wgsl --require-validation && vgpu check gpu/orbit-bright.wgsl --require-validation && vgpu check gpu/orbit-blur.wgsl --require-validation && vgpu check gpu/orbit-post.wgsl --require-validation && vgpu check gpu/optimized-black-hole/bake.wgsl --require-validation && vgpu check gpu/optimized-black-hole/refine.wgsl --require-validation && vgpu check gpu/optimized-black-hole/shade.wgsl --require-validation && vgpu check gpu/optimized-black-hole/bloom.wgsl --require-validation && vgpu check gpu/optimized-black-hole/composite.wgsl --require-validation",
     "render:orbit": "node scripts/render-orbit.mjs",
     "build": "pnpm build:assets && node scripts/build-site.mjs",
-    "dev": "pnpm build:orbit && vite",
+    "dev": "pnpm prepare:music && pnpm build:orbit && vite",
     "build:styles": "vite build",
-    "build:assets": "pnpm build:orbit && pnpm build:styles"
+    "build:assets": "pnpm prepare:music && pnpm build:orbit && pnpm build:styles",
+    "prepare:music": "node scripts/prepare-music.mjs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.5",
