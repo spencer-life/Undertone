@@ -184,7 +184,7 @@ capture orbit-webgpu
 ab 'observe Orbit motion' wait 3000 >/dev/null
 capture orbit-webgpu-later
 state_capture settings 'document.querySelector("#settingsButton").click()'
-for spec in 'sound:soundQuickButton' 'music:musicQuickButton' 'scene:sceneQuickButton' 'color:colorQuickButton' 'timer:timerButton' 'route:routeQuick'; do
+for spec in 'sound:soundQuickButton' 'scene:sceneQuickButton' 'timer:timerButton'; do
   state_capture "${spec%%:*}-picker" "document.getElementById('${spec#*:}').click()"
   ab 'return to settings' eval 'document.querySelector(".dock-picker:not([hidden]) .settings-back").click()' >/dev/null
 done

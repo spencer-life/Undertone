@@ -28,8 +28,8 @@ test('visible play label and accessible name stay aligned with playback state',(
  const start=app.indexOf(' function updatePlayback(){'),end=app.indexOf(' async function togglePlay(',start);
  const fn=app.slice(start,end);
  for(const playing of [false,true]){
-  const elements={playIcon:{setAttribute(){}},playButtonLabel:{textContent:''},playButton:{setAttribute(k,v){this[k]=v}},stagePlay:{},musicQuickSub:{},musicQuickButton:{setAttribute(k,v){this[k]=v}},transportPeek:{},breathOverlay:{},stageCenter:{style:{}}};
-  const scope={playing,sessionStart:null,musicLoading:false,state:{musicSource:'generated',autoMix:false,breathing:false},document:{body:{classList:{toggle(){},remove(){}}}},navigator:{},$:id=>elements[id],icon:()=>'',musicTitle:()=> 'Quiet track',stopTransportTimer(){},scheduleTransportTuck(){},syncBreathingGuide(){}};
+  const elements={playIcon:{setAttribute(){}},playButtonLabel:{textContent:''},playButton:{setAttribute(k,v){this[k]=v}},transportPeek:{},breathOverlay:{},stageCenter:{style:{}}};
+  const scope={playing,sessionStart:null,state:{breathing:false},document:{body:{classList:{toggle(){},remove(){}}}},navigator:{},$:id=>elements[id],stopTransportTimer(){},scheduleTransportTuck(){},syncBreathingGuide(){}};
   vm.runInNewContext(fn+';updatePlayback();',scope);
   assert.equal(elements.playButtonLabel.textContent,playing?'Pause':'Play');
   assert.match(elements.playButton['aria-label'],playing?/^Pause/:/^Play/);

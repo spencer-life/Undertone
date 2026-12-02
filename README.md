@@ -57,7 +57,7 @@ new music-forward balance.
 
 ## Listening
 
-Open **Settings → Music → Soundtrack** to choose a recording or a live ambient composition. The six recordings include the rhythmic synth loop **Lights** and the softer, spacious **Moongate**. Recordings support automatic crossfades. Live compositions range from felt keys and plucked strings to coastal swells and low drones. The Sound picker changes the binaural beat and layer balance while keeping the selected soundtrack.
+Open **Settings → Sound → Music → Soundtrack** to choose a recording or a live ambient composition. The six recordings include the rhythmic synth loop **Lights** and the softer, spacious **Moongate**. Recordings support automatic crossfades. Live compositions range from felt keys and plucked strings to coastal swells and low drones. In the same Sound panel, Beats changes the listening mode and beat frequency, and Output controls the listening route and volume. Scene settings group scene choices, New view, and the color palette.
 
 In the immersive player, the controls fade after 6.5 seconds of mouse inactivity during playback. Moving the mouse reveals them. On a touchscreen, tap the scene or the compact Playing control to bring back the dock.
 

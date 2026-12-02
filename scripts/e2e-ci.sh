@@ -86,7 +86,7 @@ audit_overflow() {
     const sheet=document.getElementById("settingsSheet"),toggle=document.getElementById("settingsButton");
     const settled=()=>Promise.allSettled(sheet.getAnimations({subtree:true}).map(animation=>animation.finished));
     toggle.click();
-    for(const trigger of [null,"soundQuickButton","musicQuickButton","sceneQuickButton","colorQuickButton","timerButton","routeQuick"]){
+    for(const trigger of [null,"soundQuickButton","sceneQuickButton","timerButton"]){
       if(trigger)document.getElementById(trigger).click();
       await settled();
       const picker=sheet.querySelector(".dock-picker:not([hidden])");
@@ -152,6 +152,11 @@ run_a11y "settings"
 agent-browser --session "$SESSION" eval '(async()=>{
   const get=id=>document.getElementById(id);
   const sheet=get("settingsSheet");
+  const rows=[...get("settingsPicker").querySelectorAll("button")].map(button=>button.id);
+  if(rows.length!==4||!["soundQuickButton","sceneQuickButton","timerButton","dockControls"].every(id=>rows.includes(id)))
+    throw Error("Unexpected top-level settings controls: "+rows);
+  if(document.querySelector("#stageCenter button")||!get("transportDock").contains(get("playButton")))
+    throw Error("Playback belongs in the dock");
   const bounds=sheet.getBoundingClientRect();
   const back=()=>document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
   const checkFocus=id=>{if(document.activeElement!==get(id))throw Error("Focus did not return to "+id);};
@@ -178,7 +183,7 @@ agent-browser --session "$SESSION" eval '(async()=>{
 })()' >/dev/null
 agent-browser --session "$SESSION" click "#settingsButton"
 
-for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQuickButton" "color:#colorQuickButton" "timer:#timerButton" "route:#routeQuick"; do
+for spec in "sound:#soundQuickButton" "scene:#sceneQuickButton" "timer:#timerButton"; do
   name="${spec%%:*}"
   selector="${spec#*:}"
   agent-browser --session "$SESSION" click "#settingsButton"
@@ -189,7 +194,9 @@ for spec in "sound:#soundQuickButton" "music:#musicQuickButton" "scene:#sceneQui
 done
 
 echo "==> Palette changes do not tint application chrome"
-agent-browser --session "$SESSION" eval 'window.undertoneDebug.change({theme:"moss"}); true' >/dev/null
+agent-browser --session "$SESSION" click "#settingsButton"
+agent-browser --session "$SESSION" click "#sceneQuickButton"
+agent-browser --session "$SESSION" click '#scenePicker [data-theme="moss"]'
 CHROME_BG="$(agent-browser --session "$SESSION" eval 'getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()' | tail -1 | tr -d '"\r')"
 CHROME_SURFACE="$(agent-browser --session "$SESSION" eval 'getComputedStyle(document.documentElement).getPropertyValue("--surface").trim()' | tail -1 | tr -d '"\r')"
 THEME_COLOR="$(agent-browser --session "$SESSION" eval 'document.querySelector("meta[name=theme-color]").content' | tail -1 | tr -d '"\r')"
@@ -198,15 +205,26 @@ if [[ "$THEME_STATE" != "moss" || "$CHROME_BG" != "#151516" || "$CHROME_SURFACE"
   echo "Palette leaked into UI chrome: theme=$THEME_STATE bg=$CHROME_BG surface=$CHROME_SURFACE meta=$THEME_COLOR"
   exit 1
 fi
-agent-browser --session "$SESSION" eval 'window.undertoneDebug.change({theme:"mono"}); true' >/dev/null
+agent-browser --session "$SESSION" click '#scenePicker [data-theme="mono"]'
+agent-browser --session "$SESSION" click "#settingsButton"
 
 echo "==> Quick-control behavior"
 agent-browser --session "$SESSION" click "#settingsButton"
 agent-browser --session "$SESSION" click "#soundQuickButton"
+agent-browser --session "$SESSION" select '#soundPicker #soundtrack' 'generated/felt'
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="focus"]'
 MODE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.preset' | tail -1 | tr -d '"\r')"
 if [[ "$MODE" != "focus" ]]; then echo "Sound picker did not change mode"; exit 1; fi
+agent-browser --session "$SESSION" eval '(() => {
+  const {musicSource,score}=window.undertoneDebug.state;
+  if(musicSource!=="generated"||score!=="felt") throw Error("Mode change lost the selected soundtrack");
+  return true;
+})()' >/dev/null
 agent-browser --session "$SESSION" click '#soundPicker [data-preset="soft"]'
+agent-browser --session "$SESSION" click '#soundPicker [data-route="speakers"]'
+ROUTE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.route' | tail -1 | tr -d '"\r')"
+if [[ "$ROUTE" != "speakers" ]]; then echo "Sound picker did not switch route"; exit 1; fi
+agent-browser --session "$SESSION" click '#soundPicker [data-route="headphones"]'
 agent-browser --session "$SESSION" click "#settingsButton"
 
 agent-browser --session "$SESSION" click "#settingsButton"
@@ -214,14 +232,6 @@ agent-browser --session "$SESSION" click "#timerButton"
 agent-browser --session "$SESSION" click '[data-timer="15"]'
 TIMER_SETTING="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.timer' | tail -1 | tr -d '"\r')"
 if [[ "$TIMER_SETTING" != "15" ]]; then echo "Timer picker did not update timer"; exit 1; fi
-agent-browser --session "$SESSION" click "#settingsButton"
-
-agent-browser --session "$SESSION" click "#settingsButton"
-agent-browser --session "$SESSION" click "#routeQuick"
-agent-browser --session "$SESSION" click '[data-route="speakers"]'
-ROUTE="$(agent-browser --session "$SESSION" eval 'window.undertoneDebug.state.route' | tail -1 | tr -d '"\r')"
-if [[ "$ROUTE" != "speakers" ]]; then echo "Output picker did not switch route"; exit 1; fi
-agent-browser --session "$SESSION" click '[data-route="headphones"]'
 agent-browser --session "$SESSION" click "#settingsButton"
 
 agent-browser --session "$SESSION" click "#settingsButton"

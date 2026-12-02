@@ -97,3 +97,38 @@
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more) {
   .dock-picker { background-color: var(--bg) }
 }
+
+.grouped-picker .dock-picker-head h2 {
+  margin: 0;
+  font-size: 19px;
+  letter-spacing: -.025em;
+}
+.grouped-picker .picker-section + .picker-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.picker-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.picker-section-head h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.track-details {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.track-details summary {
+  padding-block: 6px;
+  cursor: pointer;
+}
+.grouped-picker #musicStatus {
+  margin-top: 6px;
+}
