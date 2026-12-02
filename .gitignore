@@ -9,3 +9,8 @@ dist/
 vendor/black-hole.js
 .visual-review/
 vendor/undertone.css
+
+# Checksum-pinned downloads and temporary preparation files.
+/assets/music/lights.flac
+/assets/music/moongate.flac
+/assets/*.flac.*.tmp

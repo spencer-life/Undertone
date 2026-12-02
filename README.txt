@@ -1,7 +1,6 @@
-UNDERTONE — NO-BUILD PWA
+UNDERTONE — STATIC PWA
 
-Serve this folder over HTTPS or localhost. No build or dependency installation
-is required for the app. index.html, all adjacent JS/CSS files, sw.js, the
+Build the source with pnpm build and serve dist over HTTPS or localhost. index.html, all adjacent JS/CSS files, sw.js, the
 manifest, icons, and assets/music must be deployed together.
 
 The starter library contains original stereo FLAC music by Tsorthan Grove.
@@ -24,5 +23,5 @@ Mobile browsers/operating systems can still suspend audio in the background.
 Developer source, tests, source provenance and future-track instructions are
 in the accompanying repository README.md and docs/music-library.md.
 
-Auto mix rotates the four-track library with eight-second crossfades.
+Auto mix rotates the recordings with eight-second crossfades.
 WebMCP tools enhance supporting browsers; normal controls remain available.

@@ -1,6 +1,6 @@
 # Undertone
 
-A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the styles and GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. The four bundled FLAC files total about 105 MB.
+A static ambient audio PWA with stereo FLAC music, live binaural beats, and generative scenes. Build the styles and GPU scenes before serving the app. The release runs over HTTPS or localhost without external fonts, runtime packages, streaming services, accounts, or API keys. Recorded tracks download on demand. Live ambient compositions play directly on the device.
 
 ## Run and verify
 
@@ -55,9 +55,15 @@ and score IDs are preserved. `dunes` now selects Silk drift; saved settings do n
 break. Old saved mixes without a music-source field retain Generated music. Existing mix levels remain intact; selecting a preset applies the
 new music-forward balance.
 
+## Listening
+
+Open **Settings → Music → Soundtrack** to choose a recording or a live ambient composition. The six recordings include the rhythmic synth loop **Lights** and the softer, spacious **Moongate**. Recordings support automatic crossfades. Live compositions range from felt keys and plucked strings to coastal swells and low drones. The Sound picker changes the binaural beat and layer balance while keeping the selected soundtrack.
+
+In the immersive player, the controls fade after 6.5 seconds of mouse inactivity during playback. Moving the mouse reveals them. On a touchscreen, tap the scene or the compact Playing control to bring back the dock.
+
 ## Deployment and updates
 
-Run `pnpm install --frozen-lockfile` and `pnpm build` to compile styles, rebuild Energy Orbit and Event Horizon, and assemble `dist/`. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
+Run `pnpm install --frozen-lockfile` and `pnpm build` to compile styles, rebuild Energy Orbit and Event Horizon, and assemble `dist/`. On the first build, the build host needs access to OpenGameArt to download Lights and Moongate unless their verified FLACs are already in `assets/music/`. Subsequent builds reuse those files. The release serves all six recordings from its own origin. Commit the rebuilt `vendor/energy-orbit.js` alongside changes to its inputs. Event Horizon is generated during preview, test, and release builds. The explicit runtime allowlist includes the lossless music, credits, icons and vendor license, and excludes developer tests and handoffs.
 
 The live player is [undertone-dusky.vercel.app](https://undertone-dusky.vercel.app). Vercel builds `main` with `pnpm build` and serves `dist/`. Check the production alias’s Git SHA before comparing it with a checkout. The repository also retains its Netlify build configuration. See [CI](docs/ci.md).
 

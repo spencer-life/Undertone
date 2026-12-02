@@ -35,7 +35,7 @@ timer. Track changes load before replacing the active source, then crossfade.
 ## Lossless source versus output
 
 The distributed music files are the artist-supplied FLAC files, without lossy
-transcoding. FLAC preserves the samples encoded into it. All four starter files are
+transcoding. FLAC preserves the samples encoded into it. All six recordings are
 24-bit, 48 kHz, stereo; these are verified encoding properties, not a claim about
 the artist's entire production history.
 
@@ -73,7 +73,7 @@ better; composition, production and the listening system still matter.
    overlaps the configured duration of the original tail/head once in memory.
    Broken Glimmers uses eight seconds to cover its quiet outro. It shortens the
    repeat by that overlap and changes those samples; the source file stays intact.
-4. Add the artist, source, license and modification notice to
+4. Record the file’s SHA-256 in `assets/music/SHA256SUMS`. Add the artist, source, license and modification notice to
    `assets/music/ATTRIBUTION.md`. The app displays source/license links as well.
 5. Increment `CACHE` in `sw.js` to update the library manifest/app shell. Music is
    cached on demand after a successful load, separately from the small app shell.
@@ -96,7 +96,7 @@ and local file hashes are retained with the project.
 
 ## Automatic library rotation
 
-Enable **Auto mix** in Sound to rotate through the registered library.
+Enable **Auto mix** in the Music picker to rotate through the registered library.
 The next track starts loading near the current loop's end and enters with an
 eight-second crossfade. If loading is late or unavailable, the current native
 loop continues. Pausing also pauses the audio clock used by the rotation.
@@ -106,5 +106,11 @@ playlist, not tempo/key matching or stem-based DJ mixing. Browser suspension
 can delay track changes; it does not turn the native loop into a silent gap.
 
 The library now contains Broken Glimmers, Echoes of Yesterday, Pale Season,
-and the ambient companion Safe Space. All four are original artist-supplied
-24-bit / 48 kHz stereo FLAC; licenses and hashes are in `assets/music`.
+Safe Space, Lights and Moongate. All six are artist-supplied
+24-bit / 48 kHz stereo FLAC. Licenses and hashes are in `assets/music`.
+On a clean checkout, `pnpm prepare:music` downloads the artist’s loop editions
+of Lights and Moongate from OpenGameArt and verifies them against
+`assets/music/SHA256SUMS`. Development, preview, test and production build
+commands run this step. To build offline, restore the two FLACs to
+`assets/music/` first. The release includes the verified files alongside the
+four starter recordings and credits.
