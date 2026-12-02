@@ -84,11 +84,17 @@ class UndertoneAudio {
   this.scoreBins=new Uint8Array(this.scoreAnalyser.frequencyBinCount||this.scoreAnalyser.fftSize/2);
   for(const bus of [this.musicFilter,this.melody,this.wet,this.delayWet])bus.connect(this.scoreAnalyser);
   this.rain.connect(this.input);this.ocean.connect(this.input);this.noise.connect(this.input);
+  this.bassTone=c.createOscillator();
+  this.bassTone.type='sine';
+  this.bassTone.frequency.value=40;
+  this.bassGain=this.gain(0);
+  this.bassTone.connect(this.bassGain);
+  this.bassGain.connect(this.input);
   this.beatBus=this.gain();this.binaural=this.gain(0);this.speaker=this.gain(0);this.beatBus.connect(this.input);
   this.left=c.createOscillator();this.right=c.createOscillator();this.left.type=this.right.type='sine';
   this.merger=c.createChannelMerger(2);this.left.connect(this.merger,0,0);this.right.connect(this.merger,0,1);this.merger.connect(this.binaural);this.binaural.connect(this.beatBus);
   this.roomOsc=c.createOscillator();this.roomOsc.type='sine';this.roomMod=this.gain(.70);this.roomLfo=c.createOscillator();this.roomLfo.type='sine';this.roomDepth=this.gain(.30);this.roomLfo.connect(this.roomDepth);this.roomDepth.connect(this.roomMod.gain);this.roomOsc.connect(this.roomMod);this.roomMod.connect(this.speaker);this.speaker.connect(this.beatBus);
-  [this.left,this.right,this.roomOsc,this.roomLfo].forEach(n=>{n.start();this.nodes.push(n);});
+  [this.left,this.right,this.roomOsc,this.roomLfo,this.bassTone].forEach(n=>{n.start();this.nodes.push(n);});
   await this.initTextures(settings);
   this.generatedScoreActive=settings.musicSource!=='library';this.score=settings.score;this.apply(settings,true);this.ready=true;
   this.scoreEpoch=c.currentTime+.07;this.nextChord=this.scoreEpoch;this.nextNote=c.currentTime+3.5;this.schedule();
@@ -120,6 +126,7 @@ class UndertoneAudio {
  noiseBuffer(type,seconds=1){const c=this.ctx,n=Math.floor(c.sampleRate*seconds),b=c.createBuffer(2,n,c.sampleRate),r=seededRandom(0x91a2b3c4),state={brown:[0,0],pink:[{b0:0,b1:0,b2:0,b3:0,b4:0,b5:0,b6:0},{b0:0,b1:0,b2:0,b3:0,b4:0,b5:0,b6:0}]};for(let ch=0;ch<2;ch++){const d=b.getChannelData(ch);for(let i=0;i<n;i++){const w=r()*2-1,p=state.pink[ch];p.b0=.99886*p.b0+w*.0555179;p.b1=.99332*p.b1+w*.0750759;p.b2=.969*p.b2+w*.153852;p.b3=.8665*p.b3+w*.3104856;p.b4=.55*p.b4+w*.5329522;p.b5=-.7616*p.b5-w*.016898;const pink=(p.b0+p.b1+p.b2+p.b3+p.b4+p.b5+p.b6+w*.5362)*.11;p.b6=w*.115926;state.brown[ch]=(state.brown[ch]+.018*w)/1.018;d[i]=(type==='white'?w:type==='pink'?pink:state.brown[ch]*3.25)*.19;}}return b;}
  apply(s,initial=false){if(!this.ctx)return;const set=(p,v,t=.12)=>initial?p.setValueAtTime(v,this.ctx.currentTime):this.smooth(p,v,t);this.liveSettings=s;
   set(this.master.gain,Math.pow(s.master/100,1.5)*.75);set(this.pad.gain,s.musicSource==='library'?0:s.pad/100*.85);set(this.melody.gain,s.musicSource==='library'?0:s.melody/100*.44);set(this.rain.gain,s.rain/100*.28);set(this.ocean.gain,s.ocean/100*.38);set(this.noise.gain,s.noise/100*.30);
+  set(this.bassGain.gain,(s.bassLevel??0)/100*.25);
   set(this.beatBus.gain,s.beats?s.beatVolume/100*.07:0);set(this.left.frequency,s.carrier-s.hz/2,.14);set(this.right.frequency,s.carrier+s.hz/2,.14);set(this.roomOsc.frequency,s.carrier,.14);set(this.roomLfo.frequency,s.hz,.14);set(this.binaural.gain,s.route==='headphones'?1:0);set(this.speaker.gain,s.route==='speakers'?1:0);
   if(this.textureNode)this.textureNode.port.postMessage({type:'settings',noiseType:s.noiseType});
   if(this.fallbackSources)for(const source of Object.values(this.fallbackSources)){const state=source._state;if(state.noiseTarget!==s.noiseType)state.noiseTarget=s.noiseType;}
