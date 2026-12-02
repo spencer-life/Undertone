@@ -96,7 +96,7 @@ and local file hashes are retained with the project.
 
 ## Automatic library rotation
 
-Enable **Auto mix** in the Music picker to rotate through the registered library.
+Enable **Auto mix** under **Settings → Sound → Music** to rotate through the registered library.
 The next track starts loading near the current loop's end and enters with an
 eight-second crossfade. If loading is late or unavailable, the current native
 loop continues. Pausing also pauses the audio clock used by the rotation.
