@@ -51,6 +51,20 @@ NODE
 echo "==> Open stable Canvas path"
 agent-browser --session "$SESSION" open "$BASE/?renderer=canvas"
 agent-browser --session "$SESSION" wait 1200
+agent-browser --session "$SESSION" eval '(() => {
+  const {musicSource, score} = window.undertoneDebug.state;
+  const chooser = document.getElementById("stageState");
+  if (musicSource !== "generated" || score !== "velvet" || chooser.selectedOptions[0].textContent !== "Relaxed focus")
+    throw Error("A fresh listener did not get the default on-device session");
+  for (const [intention, hz, beats] of [["wind-down", 6, true], ["ambient", 10, false], ["focus", 40, true]]) {
+    chooser.value = intention;
+    chooser.dispatchEvent(new Event("change", {bubbles:true}));
+    const state = window.undertoneDebug.state;
+    if (state.hz !== hz || state.beats !== beats || window.undertoneDebug.playing)
+      throw Error("Intention settings or idle playback changed unexpectedly for " + intention);
+  }
+  return true;
+})()'
 
 audit_overflow() {
   local name="$1" width="$2" height="$3"

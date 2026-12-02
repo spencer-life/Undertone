@@ -137,7 +137,7 @@
   height: min(224px, var(--picker-height));
 }
 .settings-sheet[data-page="timer"] {
-  height: min(252px, var(--picker-height));
+  height: min(308px, var(--picker-height));
 }
 .settings-sheet:is([data-page="sound"], [data-page="scene"]) {
   height: min(66dvh, 620px, var(--picker-height));
@@ -167,3 +167,12 @@
 .settings-sheet .grouped-picker .settings-back {
   margin: 0;
 }
+
+#bedtimeSetup .bedtime-duration {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#bedtimeMinutes { width: 5em }
+
+#bedtimeSetup[hidden] + .picker-section { margin-top: 0; padding-top: 0; border: 0 }
