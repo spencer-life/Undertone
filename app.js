@@ -6,8 +6,10 @@
  const DEFAULTS={bassLevel:0,musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:25,seed:604};
  const PRESETS={
  focus:{title:'Make room for one thing.',description:'An open soundscape for your next stretch of work.',label:'Focus',hz:40,carrier:340,beats:true,beatVolume:14,pad:76,melody:20,rain:0,ocean:0,noise:8,noiseType:'white'},
+ steady:{title:'Find a steady rhythm.',description:'A restrained soundscape for reading or working.',label:'Steady focus',hz:16,carrier:340,beats:true,beatVolume:12,pad:76,melody:14,rain:0,ocean:0,noise:7,noiseType:'pink'},
  soft:{title:'Find your easy focus.',description:'A little less noise. A little more room to think.',label:'Relaxed focus',hz:10,carrier:250,beats:true,beatVolume:14,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown'},
  relax:{title:'You can let the day go.',description:'Slow chords. Soft edges. Nowhere else to be.',label:'Relax',hz:6,carrier:250,beats:true,beatVolume:12,pad:70,melody:18,rain:0,ocean:24,noise:8,noiseType:'pink'},
+ drift:{title:'Let everything slow down.',description:'A slower beat under soft chords and a quiet ocean.',label:'Slow drift',hz:3,carrier:250,beats:true,beatVolume:9,pad:69,melody:8,rain:0,ocean:18,noise:6,noiseType:'pink'},
  ambient:{title:'Just a good place to be.',description:'A living soundtrack. No beats, no targets, no rush.',label:'Just ambient',hz:10,carrier:220,beats:false,beatVolume:14,pad:76,melody:30,rain:16,ocean:10,noise:6,noiseType:'brown'}
  };
  function activePreset(settings){
@@ -287,13 +289,13 @@
  function getListeningIntention(){
   const preset=activePreset(state);
   if(state.beforeWindDown&&preset==='relax')return 'wind-down';
-  return ['ambient','focus','soft'].includes(preset)?preset:null;
+  return ['ambient','focus','steady','soft','drift'].includes(preset)?preset:null;
  }
  function setListeningIntention(key){
   if(key==='wind-down')setPreset('relax',true);
-  else if(['focus','soft','ambient'].includes(key))setPreset(key);
+  else if(['focus','steady','soft','drift','ambient'].includes(key))setPreset(key);
  }
- function setPreset(key,windDown=false){
+ function setPreset(key,windDown=key==='drift'){
   const p=PRESETS[key],storedSettings=readStored().settings;
   const latest=storedSettings?cleanSettings(storedSettings):state;
   const patch={...mergePreferences(lastSettings,state,latest,windDown),preset:key};

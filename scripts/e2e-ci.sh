@@ -65,12 +65,12 @@ agent-browser --session "$SESSION" eval '(() => {
   quickMusic.dispatchEvent(new Event("change", {bubbles:true}));
   if (settingsMusic.value !== "generated/felt" || window.undertoneDebug.playing)
     throw Error("Quick music must update Settings without starting playback");
-  for (const [intention, hz, beats] of [["wind-down", 6, true], ["ambient", 10, false], ["focus", 40, true], ["soft", 10, true]]) {
+  for (const [intention, hz, beats] of [["wind-down", 6, true], ["drift", 3, true], ["ambient", 10, false], ["focus", 40, true], ["steady", 16, true], ["soft", 10, true]]) {
     chooser.value = intention;
     chooser.dispatchEvent(new Event("change", {bubbles:true}));
     const state = window.undertoneDebug.state;
     const options = Array.from(chooser.options, option => option.value);
-    if (options.join(",") !== "focus,soft,wind-down,ambient" || chooser.value !== intention)
+    if (options.join(",") !== "focus,steady,soft,wind-down,drift,ambient" || chooser.value !== intention)
       throw Error("The native picker must contain each intention exactly once");
     if (state.hz !== hz || state.beats !== beats || state.score !== "felt" || window.undertoneDebug.playing)
       throw Error("Intention settings or idle playback changed unexpectedly for " + intention);
