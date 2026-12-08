@@ -57,9 +57,13 @@ new music-forward balance.
 
 ## Listening
 
-Use the intention chooser above Play for **Focus**, **Wind down**, or **Ambient only**. New listeners start with **Relaxed focus** and **Velvet room**, a live composition that plays without a recording download. Selecting an intention keeps your soundtrack. Changing the beat frequency or switching the beat layer on or off shows **Custom** when the result differs from the selected preset.
+Choose **Focus**, **Relaxed focus**, **Wind down**, or **Ambient only** right on the player. New listeners start with **Relaxed focus** and **Velvet room**, a live composition that plays without a recording download. Audio starts only when you press Play. Change the soundtrack beside the intention chooser; switching intentions keeps your soundtrack. For deeper controls, including volume and auto mix, open **Settings → Sound**. Changing the beat frequency or switching the beat layer on or off shows **Custom** when the result differs from the selected preset.
+
+These are listening defaults, not scientifically optimized doses. **Focus** adds a 40 Hz beat (340 Hz carrier and a light white-noise bed); **Relaxed focus** uses 10 Hz (250 Hz carrier); **Wind down** uses a softer 6 Hz beat (250 Hz carrier); **Ambient only** leaves the music and textures on but turns the beat layer off. The distinct 40 Hz bass tone starts off. The [attention experiment](https://doi.org/10.1038/s41598-025-88517-z) and [systematic review](https://doi.org/10.1371/journal.pone.0286023) do not establish ideal settings or guaranteed focus or sleep effects.
 
 Wind down starts with a 30-minute fade-out timer, 20% scene brightness, and screen wake lock off. Adjust the timer, brightness, black screen, or keep-awake setting in **Settings → Sound → Bedtime setup**. Undertone remembers those choices for the next bedtime session and restores your previous screen and timer settings when you switch intentions.
+
+Other modes start at 25 minutes for new listeners and keep your chosen daytime duration. The dock shows the remaining listening time, which pauses with playback. In **Settings → Timer**, choose a duration, enter custom minutes, or select **Off** for no countdown. These are suggested session lengths, not minimum or maximum listening times. A [30-minute pre-bed study](https://pubmed.ncbi.nlm.nih.gov/31433343/) found minimal added effects; there is no established ideal duration.
 
 Open **Settings → Sound → Music → Soundtrack** to choose a recording or a live ambient composition. The six recordings include the rhythmic synth loop **Lights** and the softer, spacious **Moongate**. Recordings support automatic crossfades. Live compositions range from felt keys and plucked strings to coastal swells and low drones. In the same Sound panel, Beats changes the listening mode and beat frequency, and Output controls the listening route and volume. Scene settings group scene choices, New view, and the color palette.
 
