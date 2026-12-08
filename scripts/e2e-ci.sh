@@ -74,6 +74,8 @@ agent-browser --session "$SESSION" eval '(() => {
       throw Error("The native picker must contain each intention exactly once");
     if (state.hz !== hz || state.beats !== beats || state.score !== "felt" || window.undertoneDebug.playing)
       throw Error("Intention settings or idle playback changed unexpectedly for " + intention);
+    if (!document.getElementById("heroNote").textContent.includes("."))
+      throw Error("Missing short preset description for " + intention);
   }
   settingsMusic.value = "generated/velvet";
   settingsMusic.dispatchEvent(new Event("change", {bubbles:true}));

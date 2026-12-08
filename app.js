@@ -12,6 +12,14 @@
  drift:{title:'Let everything slow down.',description:'A slower beat under soft chords and a quiet ocean.',label:'Slow drift',hz:3,carrier:250,beats:true,beatVolume:9,pad:69,melody:8,rain:0,ocean:18,noise:6,noiseType:'pink'},
  ambient:{title:'Just a good place to be.',description:'A living soundtrack. No beats, no targets, no rush.',label:'Just ambient',hz:10,carrier:220,beats:false,beatVolume:14,pad:76,melody:30,rain:16,ocean:10,noise:6,noiseType:'brown'}
  };
+ const INTENTION_USES={
+  focus:'A brighter mix for work or study.',
+  steady:'A steady mix for reading or desk work.',
+  soft:'A gentler mix for light work.',
+  'wind-down':'Soft sounds for easing into the evening.',
+  drift:'A slow, quiet mix for bedtime.',
+  ambient:'Music and textures without a beat layer.'
+ };
  function activePreset(settings){
   const preset=PRESETS[settings.preset];
   return preset&&preset.beats===settings.beats&&(!settings.beats||preset.hz===settings.hz)?settings.preset:null;
@@ -226,8 +234,8 @@
    if(!currentIntentionOption.parentNode)chooser.prepend(currentIntentionOption);
   }
   chooser.value=intention||'';
-  const output=state.route==='headphones'?'Binaural beats need stereo headphones. Music works on speakers.':'Speaker pulse · Music works on speakers.';
-  $('heroNote').textContent=state.beats?`${fmtHz(state.hz)} Hz · ${output}`:'Beat layer off';
+  const details=state.beats?`${fmtHz(state.hz)} Hz · ${state.route==='headphones'?'Use stereo headphones':'Speaker pulse'}`:intention==='ambient'?'':'Beat layer off';
+  $('heroNote').textContent=[INTENTION_USES[intention],details].filter(Boolean).join(' ');
  }
  function sync(){const selectedPreset=activePreset(state),p=PRESETS[selectedPreset];$('intentionTitle').textContent=p?.title||listeningModeReadout(state);$('intentionDescription').textContent=p?.description||'Choose a preset to return to its starting settings.';$$('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===selectedPreset)));$$('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===state.route)));$$('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===state.theme)));$$('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scene===state.scene)));$$('[data-timer]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.timer===state.timer)));$$('[data-hz]').forEach(b=>b.setAttribute('aria-pressed',String(state.beats&&+b.dataset.hz===state.hz)));
   syncStageIntention();
