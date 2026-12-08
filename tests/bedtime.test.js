@@ -19,6 +19,34 @@ function launch(saved) {
 }
 const display = state => [state.timer, state.brightness, state.blackout, state.keepAwake];
 
+test('fresh listening starts at 25 minutes and Wind down starts at 30', () => {
+ const tab=launch(undefined);
+ assert.equal(tab.state.timer,25);
+ assert.equal(tab.getListeningIntention(),'soft');
+ tab.setListeningIntention('focus');
+ assert.equal(tab.state.timer,25);
+ tab.setListeningIntention('wind-down');
+ assert.equal(tab.state.timer,30);
+ tab.setListeningIntention('soft');
+ assert.equal(tab.state.timer,25);
+ assert.equal(launch({timer:0}).state.timer,0);
+});
+
+test('Slow drift uses bedtime preferences while Steady focus restores daytime settings', () => {
+ const tab=launch({timer:35,brightness:70});
+ tab.setListeningIntention('drift');
+ assert.deepEqual(display(tab.state),[30,20,false,false]);
+ assert.equal(tab.state.hz,3);
+ assert.equal(tab.getListeningIntention(),'drift');
+ tab.change({timer:12});
+ tab.setListeningIntention('steady');
+ assert.deepEqual(display(tab.state),[35,70,false,true]);
+ assert.equal(tab.state.hz,16);
+ tab.setListeningIntention('wind-down');
+ assert.equal(tab.state.timer,12);
+ assert.equal(tab.state.hz,6);
+});
+
 test('Wind down remembers bedtime adjustments and restores daytime controls across reloads', () => {
  let tab = launch({preset:'soft',timer:15,brightness:75,keepAwake:true});
  tab.setListeningIntention('wind-down');
@@ -81,7 +109,7 @@ test('ordinary saved and shared mixes leave Wind down and restore the device wak
   tab.setListeningIntention('wind-down');
   assert.equal(tab.state.keepAwake,false);
   tab.change(load());
-  assert.equal(tab.getListeningIntention(),null);
+  assert.equal(tab.getListeningIntention(),'soft');
   assert.equal(tab.state.timer,5);
   assert.equal(tab.state.keepAwake,true);
   assert.equal(tab.state.bedtime.keepAwake,false);

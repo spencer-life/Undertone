@@ -785,7 +785,15 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
 #transportDock:has(#dockTimer:not(:empty)){width:min(320px,calc(100% - 20px));grid-template-columns:minmax(72px,1fr) minmax(0,1.55fr)}
 #settingsButton:has(#dockTimer:not(:empty)){gap:5px}
 
-/* The selected intention doubles as the quick chooser on the stage. */
+/* Keep intention and music beside one another without crowding Play. */
+.stage-quick-controls {
+ display:inline-flex;
+ flex-wrap:wrap;
+ justify-content:center;
+ align-items:center;
+ gap:6px;
+ max-width:100%;
+}
 .stage-intention {
  position:relative;
  display:inline-flex;
@@ -804,7 +812,7 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
  transform:rotate(45deg);
  pointer-events:none;
 }
-#stageState {
+#stageState,#stageSoundtrack {
  appearance:none;
  min-height:44px;
  max-width:100%;
@@ -816,8 +824,31 @@ body:not(.panel-open) .toast{top:max(18px,env(safe-area-inset-top));bottom:auto}
  font:500 16px/1.2 var(--font);
  cursor:pointer;
 }
-#stageState:hover { border-color:#ffffff99 }
-#stageState:focus-visible { outline:2px solid white;outline-offset:3px }
+#stageState:hover,#stageSoundtrack:hover { border-color:#ffffff99 }
+#stageState:focus-visible,#stageSoundtrack:focus-visible { outline:2px solid white;outline-offset:3px }
+.stage-music>.icon {
+ position:absolute;
+ left:10px;
+ top:14px;
+ width:16px;
+ height:16px;
+ color:#e6e3e7;
+ pointer-events:none;
+}
+#stageSoundtrack {
+ width:147px;
+ padding-right:30px;
+ padding-left:32px;
+ font-size:13px;
+ text-overflow:ellipsis;
+}
+.stage-music::after { right:12px }
+@media (max-width:360px) {
+ #stageState {font-size:13px;padding-left:9px;padding-right:27px}
+ .stage-intention::after {right:10px}
+ #stageSoundtrack {width:124px;padding-left:28px;padding-right:25px;font-size:12px}
+ .stage-music>.icon {left:8px;width:14px}
+}
 .stage #stageCenter .freq-note {
  display:block;
  margin:7px auto 0;
@@ -841,7 +872,7 @@ body.blackout:not(.playing) .stage-center {visibility:visible}
 .cinema .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center {
  bottom:calc(var(--dock-clearance,90px) + clamp(8px,3vh,36px));
 }
-@media (min-width:900px) {
+@media (min-width:1100px) {
  body:not(.cinema) .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center,
  .cinema .stage:is([data-artwork="orbit"],[data-artwork="horizon"]) .stage-center {
   left:24px;

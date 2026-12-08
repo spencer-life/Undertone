@@ -3,12 +3,22 @@
 (function(){
  const $=id=>document.getElementById(id),$$=q=>Array.from(document.querySelectorAll(q));
  const STORE='undertone.v1';
- const DEFAULTS={bassLevel:0,musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:0,seed:604};
+ const DEFAULTS={bassLevel:0,musicSource:'generated',track:'broken-glimmers',music:70,autoMix:false,preset:'soft',route:'headphones',hz:10,carrier:250,beats:true,beatVolume:14,master:35,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown',score:'velvet',theme:'mono',scene:'orbit',motion:60,brightness:100,eco:false,breathing:false,keepAwake:true,blackout:false,timer:25,seed:604};
  const PRESETS={
  focus:{title:'Make room for one thing.',description:'An open soundscape for your next stretch of work.',label:'Focus',hz:40,carrier:340,beats:true,beatVolume:14,pad:76,melody:20,rain:0,ocean:0,noise:8,noiseType:'white'},
+ steady:{title:'Find a steady rhythm.',description:'A restrained soundscape for reading or working.',label:'Steady focus',hz:16,carrier:340,beats:true,beatVolume:12,pad:76,melody:14,rain:0,ocean:0,noise:7,noiseType:'pink'},
  soft:{title:'Find your easy focus.',description:'A little less noise. A little more room to think.',label:'Relaxed focus',hz:10,carrier:250,beats:true,beatVolume:14,pad:74,melody:26,rain:10,ocean:0,noise:10,noiseType:'brown'},
  relax:{title:'You can let the day go.',description:'Slow chords. Soft edges. Nowhere else to be.',label:'Relax',hz:6,carrier:250,beats:true,beatVolume:12,pad:70,melody:18,rain:0,ocean:24,noise:8,noiseType:'pink'},
+ drift:{title:'Let everything slow down.',description:'A slower beat under soft chords and a quiet ocean.',label:'Slow drift',hz:3,carrier:250,beats:true,beatVolume:9,pad:69,melody:8,rain:0,ocean:18,noise:6,noiseType:'pink'},
  ambient:{title:'Just a good place to be.',description:'A living soundtrack. No beats, no targets, no rush.',label:'Just ambient',hz:10,carrier:220,beats:false,beatVolume:14,pad:76,melody:30,rain:16,ocean:10,noise:6,noiseType:'brown'}
+ };
+ const INTENTION_USES={
+  focus:'A brighter mix for work or study.',
+  steady:'A steady mix for reading or desk work.',
+  soft:'A gentler mix for light work.',
+  'wind-down':'Soft sounds for easing into the evening.',
+  drift:'A slow, quiet mix for bedtime.',
+  ambient:'Music and textures without a beat layer.'
  };
  function activePreset(settings){
   const preset=PRESETS[settings.preset];
@@ -128,6 +138,7 @@
    option.textContent=source==='library'?music.title:music.name;
    group.append(option);
   }
+  $('stageSoundtrack').append(group.cloneNode(true));
   $('soundtrack').append(group);
  }
  addMusicGroup('Recorded tracks','library',UT_TRACKS);
@@ -223,8 +234,8 @@
    if(!currentIntentionOption.parentNode)chooser.prepend(currentIntentionOption);
   }
   chooser.value=intention||'';
-  const output=state.route==='headphones'?'Binaural beats need stereo headphones. Music works on speakers.':'Speaker pulse · Music works on speakers.';
-  $('heroNote').textContent=state.beats?`${fmtHz(state.hz)} Hz · ${output}`:'Beat layer off';
+  const details=state.beats?`${fmtHz(state.hz)} Hz · ${state.route==='headphones'?'Use stereo headphones':'Speaker pulse'}`:intention==='ambient'?'':'Beat layer off';
+  $('heroNote').textContent=[INTENTION_USES[intention],details].filter(Boolean).join(' ');
  }
  function sync(){const selectedPreset=activePreset(state),p=PRESETS[selectedPreset];$('intentionTitle').textContent=p?.title||listeningModeReadout(state);$('intentionDescription').textContent=p?.description||'Choose a preset to return to its starting settings.';$$('[data-preset]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.preset===selectedPreset)));$$('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===state.route)));$$('[data-theme]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===state.theme)));$$('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scene===state.scene)));$$('[data-timer]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.timer===state.timer)));$$('[data-hz]').forEach(b=>b.setAttribute('aria-pressed',String(state.beats&&+b.dataset.hz===state.hz)));
   syncStageIntention();
@@ -245,7 +256,7 @@
   for(const id of ['masterVolume','masterPanel']){$(id).value=state.master;$(id).setAttribute('aria-valuetext',state.master+' percent');}$('masterPanelOut').textContent=state.master+'%';$('masterVolumeOut').textContent=state.master+'%';$('volumeIcon').setAttribute('href',state.master===0?'#i-mute':'#i-volume');$('muteButton').setAttribute('aria-label',state.master===0?'Unmute audio':'Mute audio');
   $('noiseType').value=state.noiseType;
   const recorded=state.musicSource==='library',track=UT_TRACKS[state.track];
-  $('soundtrack').value=state.musicSource+'/'+(recorded?state.track:state.score);
+  $('stageSoundtrack').value=$('soundtrack').value=state.musicSource+'/'+(recorded?state.track:state.score);
   $('trackCredit').hidden=!recorded;
   $('musicStatus').hidden=!recorded;
   $('musicVolumeRow').hidden=!recorded;
@@ -262,6 +273,7 @@
   document.body.classList.toggle('blackout',state.blackout);$('breathOverlay').hidden=!state.breathing||!playing||state.blackout;$('stageCenter').style.visibility=state.breathing&&playing&&!state.blackout?'hidden':'';
   if(visual.reduced.matches)$('motionNote').textContent='Your system’s reduced-motion setting is on. The scene remains still.';else $('motionNote').textContent=state.motion===0?'Still image. Sound keeps playing.':'Slow by design. Set to zero for a still image.';
   $('bedtimeSetup').hidden=!state.beforeWindDown;
+  $('customTimerMinutes').value=state.timer;
   if(state.beforeWindDown){
    $('bedtimeMinutes').value=state.timer;
    $('bedtimeBrightness').value=state.brightness;
@@ -285,13 +297,13 @@
  function getListeningIntention(){
   const preset=activePreset(state);
   if(state.beforeWindDown&&preset==='relax')return 'wind-down';
-  return preset==='ambient'||preset==='focus'?preset:null;
+  return ['ambient','focus','steady','soft','drift'].includes(preset)?preset:null;
  }
  function setListeningIntention(key){
   if(key==='wind-down')setPreset('relax',true);
-  else if(key==='focus'||key==='ambient')setPreset(key);
+  else if(['focus','steady','soft','drift','ambient'].includes(key))setPreset(key);
  }
- function setPreset(key,windDown=false){
+ function setPreset(key,windDown=key==='drift'){
   const p=PRESETS[key],storedSettings=readStored().settings;
   const latest=storedSettings?cleanSettings(storedSettings):state;
   const patch={...mergePreferences(lastSettings,state,latest,windDown),preset:key};
@@ -348,6 +360,7 @@
    busy=false;
    $('playButton').disabled=false;
    updatePlayback();
+   updateTimer();
   }
  }
  function updateTimer(){
@@ -603,19 +616,19 @@
   if(dockPickerOpen()&&!settingsSheet.contains(e.target)&&!$('settingsButton').contains(e.target))closeDockPickers();
  });
  $('stageState').onchange=e=>setListeningIntention(e.target.value);
- $('stageState').onkeydown=e=>{
+ for(const id of ['stageState','stageSoundtrack'])$(id).onkeydown=e=>{
   // Let the native picker handle dismissal without exiting immersive view.
   if(e.key==='Escape')e.stopPropagation();
  };
  $$('[data-tab]').forEach(b=>b.onclick=()=>activateTab(b.dataset.tab,true,true));$$('[data-preset]').forEach(b=>b.onclick=()=>setPreset(b.dataset.preset));$$('[data-route]').forEach(b=>b.onclick=()=>change({route:b.dataset.route}));$$('[data-theme]').forEach(b=>b.onclick=()=>change({theme:b.dataset.theme}));$$('[data-scene]').forEach(b=>b.onclick=()=>change({scene:b.dataset.scene}));$$('[data-hz]').forEach(b=>b.onclick=()=>change({hz:+b.dataset.hz,beats:true}));$$('[data-timer]').forEach(b=>b.onclick=()=>setTimer(+b.dataset.timer));
  $$('[data-setting]').forEach(el=>el.oninput=()=>change({[el.dataset.setting]:+el.value}));$('beatsEnabled').onchange=()=>change({beats:$('beatsEnabled').checked});$('beatHz').oninput=()=>change({hz:+$('beatHz').value});$('exactHz').onchange=()=>change({hz:parseFloat($('exactHz').value)||state.hz});$('carrier').onchange=()=>change({carrier:parseFloat($('carrier').value)||state.carrier});
  for(const id of ['masterVolume','masterPanel'])$(id).oninput=()=>{muted=false;change({master:+$(id).value});};$('muteButton').onclick=()=>{if(state.master>0){lastMaster=state.master;muted=true;change({master:0});}else{muted=false;change({master:lastMaster||35});}};
- $('soundtrack').onchange=()=>{
-  const [source,id]=$('soundtrack').value.split('/');
-  change(source==='library'?{musicSource:source,track:id}:{musicSource:source,score:id});
+ for(const id of ['soundtrack','stageSoundtrack'])$(id).onchange=event=>{
+  const [source,key]=event.currentTarget.value.split('/');
+  change(source==='library'?{musicSource:source,track:key}:{musicSource:source,score:key});
  };
  $('noiseType').onchange=()=>change({noiseType:$('noiseType').value});
- $('bedtimeMinutes').onchange=event=>{
+ for(const id of ['customTimerMinutes','bedtimeMinutes'])$(id).onchange=event=>{
   const input=event.currentTarget;
   if(input.value!==''&&input.validity.valid)setTimer(input.valueAsNumber);
   else input.value=state.timer;
