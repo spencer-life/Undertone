@@ -965,3 +965,10 @@ body.blackout:not(.playing) .stage-center {visibility:visible}
  .settings-sheet,.settings-sheet.is-open,
  .settings-sheet .dock-picker,.settings-sheet .dock-picker[hidden],.settings-sheet #settingsPicker {transition:none}
 }
+
+#exactHz, #carrier { width:100%; margin-top:8px; }
+#masterPanelOut { float:right; }
+#masterPanel { width:100%; display:block; margin-top:5px; }
+#shareUrl { margin-top:8px; }
+.session-note { margin-top:10px; }
+.noscript-note { padding:24px; }
