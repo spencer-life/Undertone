@@ -167,3 +167,33 @@ jobs:
           if-no-files-found: warn
           compression-level: 0
           retention-days: 14
+  merge-gate:
+    name: Merge gate
+    needs: [changes, ci, e2e, visual]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: {}
+    steps:
+      - name: Require selected checks to pass
+        env:
+          SCOPE_RESULT: ${{ needs.changes.result }}
+          CORE_SELECTED: ${{ needs.changes.outputs.ci }}
+          CORE_RESULT: ${{ needs.ci.result }}
+          E2E_SELECTED: ${{ needs.changes.outputs.e2e }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          VISUAL_SELECTED: ${{ needs.changes.outputs.visual }}
+          VISUAL_RESULT: ${{ needs.visual.result }}
+        run: |
+          set -euo pipefail
+          [[ "$SCOPE_RESULT" == success ]]
+          require_result() {
+            local name="$1" selected="$2" result="$3"
+            case "$selected:$result" in
+              true:success|false:skipped) ;;
+              *) printf '%s: unexpected result %s for selection %s\n' "$name" "$result" "$selected" >&2; return 1 ;;
+            esac
+          }
+          require_result Core "$CORE_SELECTED" "$CORE_RESULT"
+          require_result E2E "$E2E_SELECTED" "$E2E_RESULT"
+          require_result Visual "$VISUAL_SELECTED" "$VISUAL_RESULT"

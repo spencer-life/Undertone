@@ -101,3 +101,8 @@ Vercel serves the live player at [undertone-dusky.vercel.app](https://undertone-
 The original Netlify production setup and rollback baseline are documented in
 README.md and the earlier deployment records. Those historical descriptions are
 not proof that an Energy Orbit branch preview has been visually approved.
+
+
+Require the GitHub Actions contexts `Merge gate` and `security` for main. The merge gate rejects failed selected jobs and only accepts intentionally scoped-out jobs. GPU checks remain manual.
+
+Vercel serves strict CSP and related security headers for the app, lab and PWA. The CSP permits same-origin runtime assets and pins the existing inline bootstrap. Development previews intentionally do not emulate deployed headers.
