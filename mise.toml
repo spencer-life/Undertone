@@ -68,6 +68,10 @@ test -n "${GITHUB_OUTPUT:-}"
 printf 'pnpm=%s\n' "$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
 '''
 
+[tasks."browser:prepare"]
+description = "Prepare shared assets for hosted browser checks"
+depends = ["build:gpu", "build:styles", "prepare:music"]
+
 [tasks."visual:ci"]
 description = "Capture scene appearance and motion; responsive coverage belongs to E2E"
 depends = ["build:gpu", "build:styles", "prepare:music"]
